@@ -1,0 +1,42 @@
+{
+  "version": "v0.2.6-rc (GCW-VIDEO-STUDIO-V1.0-A-FIX)",
+  "tested_at": "2026-12-01T07:11:41.627Z",
+  "tests": {
+    "fix06_cold_auto_start": {
+      "pass": true,
+      "actual": {
+        "ok": true,
+        "running": true,
+        "identityMismatch": false,
+        "managedByUs": true,
+        "pid": 20644,
+        "port": 5177,
+        "url": "http://127.0.0.1:5177/overlay-engine/",
+        "cwd": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\engines\\overlay-studio\\motion-playground",
+        "lastError": ""
+      }
+    },
+    "fix01_real_editor_operations": {
+      "pass": true,
+      "screenshot": "docs/gcw_video_studio_v1a_fix/screenshots/v10a_fix_real_editor_ops.png",
+      "actual": {
+        "ok": true,
+        "countAfterDemo": 17,
+        "countAfterAdd": 17,
+        "timeModified": true,
+        "timeTextPlaying": "0:01.5",
+        "hasAutosaveDoc": true
+      }
+    },
+    "fix02_real_save_and_reopen_loop": {
+      "pass": true,
+      "actual": {
+        "clickedSync": true,
+        "versionCount": 1,
+        "savedCardCount": 17,
+        "firstItemStart": 1.5
+      }
+    }
+  },
+  "all_pass": true
+}

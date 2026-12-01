@@ -29,6 +29,6 @@
 - 付费云端 API（需用户主动授权）生成原创文案的风格满意度需用户亲测。
 
 ## 4. 版本与测试证据
-- 本地候选版本：`v0.2.5-rc`（上一恢复点：`v0.2.4-rc`）
-- 本轮 GCW-VIDEO-STUDIO-V1.0-A 验收证据：`docs/gcw_video_studio_v1a/GCW_VIDEO_STUDIO_V1A_REPORT.md`、`GCW_VIDEO_STUDIO_V1A_TEST_RESULTS.json`、`verify_video_studio_v1a_e2e.js`（Overlay Studio 原版零改动托管集成、5177 健康检查与退出零残留清理、A–J 全绿）。
+- 本地候选版本：`v0.2.6-rc`（上一恢复点：`v0.2.5-rc`）
+- 本轮 GCW-VIDEO-STUDIO-V1.0-A-FIX 验收证据：`docs/gcw_video_studio_v1a_fix/V1.0-A-FIX_REPORT.md`、`V1.0-A-FIX_TEST_RESULTS.json`、`verify_v10a_fix_e2e.js`（FIX-01~FIX-06 全绿通过，等待 ChatGPT 独立验收后方可进入 V1.0-B）。
 - 远程审查分支最终 Commit SHA 见本轮交付卡与 `git rev-parse origin/review/gcw-uat-r4`。

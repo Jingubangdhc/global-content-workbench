@@ -1,5 +1,9 @@
 # Global Content Workbench · 变更日志 (CHANGELOG.md)
 
+## [v0.2.6-rc] - 2026-12-01（GCW-VIDEO-STUDIO-V1.0-A-FIX）
+- **FIX-03 / FIX-04**：`desktop/overlay_service.js` 新增 `probeOverlayIdentity()` 严格校验 Overlay Studio 真实页面身份（拒绝把其他 200 服务误判为 Overlay Studio，且不误杀外部进程）；超时与中止启动时自动 `proc.kill()` + `taskkill /T /F` 清理进程并校验存活状态。
+- **FIX-01 / FIX-02 / FIX-05 / FIX-06**：完成真实 Electron 内嵌编辑器操作、同步存档与重开闭环、冷启动自动拉起与退出零残留全量验收（`all_pass: true`）。
+
 ## [v0.2.5-rc] - 2026-11-28（GCW-VIDEO-STUDIO-V1.0-A）
 - **原版 Overlay Studio 托管集成**：新增 `desktop/overlay_service.js` 并接入 `desktop/main.js` / `desktop/preload.js` / `VideoStudio.tsx`，实现 GCW Electron 自动启动原版 Overlay Studio v1.4.0（`127.0.0.1:5177/overlay-engine/`，`--strictPort --open false`）、单例防重复启动、健康检查、端口冲突报错与退出时 Windows 进程树零残留清理；`engines/overlay-studio` 原版源码零改动。
 
