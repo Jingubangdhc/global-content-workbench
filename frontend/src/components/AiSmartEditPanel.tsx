@@ -96,8 +96,8 @@ export default function AiSmartEditPanel({ projectId, videoProjectId, contents, 
     const item = contents.find((c) => c.id === cid);
     if (item && !title) setTitle(`AI剪辑：${item.title.slice(0, 28)}`);
     try {
-      const d = await api.contentDetail(cid);
-      const txt = d?.transcript?.my_draft_text || d?.transcript?.translated_zh || d?.transcript?.raw_text || item?.title || '';
+      const { transcript } = await api.getTranscript(cid);
+      const txt = transcript?.my_draft_text || transcript?.translated_zh || transcript?.raw_text || item?.title || '';
       setScript(txt);
       setMsg(`已从工作台内容 #${cid} 导入文案（${txt.length} 字）`);
     } catch {

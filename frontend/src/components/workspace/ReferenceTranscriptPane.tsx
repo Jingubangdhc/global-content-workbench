@@ -123,7 +123,7 @@ export default function ReferenceTranscriptPane({
     setErrMsg('');
     setStatusMsg(force ? '正在重新翻译全部字幕...' : '正在使用当前默认引擎翻译...');
     try {
-      const res = await api.translationTranslateSubtitles(contentId, { target_lang: 'zh-CN', force });
+      const res = await api.translationTranslateSubtitles(contentId, { target_lang: 'zh-CN', force_retranslate: force });
       if (seq !== reqSeqRef.current) return;
       onSubDataChange(res);
       setStatusMsg(res?.message || `翻译完成（${res?.translated_count || 0}/${res?.total_count || 0} 段）`);
@@ -143,20 +143,11 @@ export default function ReferenceTranscriptPane({
     setSavingEdit(true);
     setErrMsg('');
     try {
-      const res = await api.translationUpdateSegment(targetCid, segIdx, {
-        target_lang: 'zh-CN',
-        translated_text: editingText,
-      });
+      const res = await api.translationEditSegment(targetCid, segIdx, editingText, 'zh-CN');
       if (seq !== reqSeqRef.current || activeContentIdRef.current !== targetCid) return;
-      if (res?.ok) {
-        const fresh = await api.translationGetSubtitles(targetCid, 'zh-CN');
-        if (seq !== reqSeqRef.current || activeContentIdRef.current !== targetCid) return;
-        onSubDataChange(fresh);
-        setEditingIdx(null);
-        setStatusMsg(`已保存第 #${segIdx + 1} 段人工修订译文`);
-      } else {
-        setErrMsg(res?.error || '保存人工修订失败');
-      }
+      onSubDataChange(res);
+      setEditingIdx(null);
+      setStatusMsg(`已保存第 #${segIdx + 1} 段人工修订译文`);
     } catch (e: any) {
       if (seq !== reqSeqRef.current || activeContentIdRef.current !== targetCid) return;
       setErrMsg(`保存人工修订失败：${e?.message || e}`);

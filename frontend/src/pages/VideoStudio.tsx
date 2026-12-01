@@ -27,8 +27,6 @@ interface Props {
   onJumpPublish?: () => void;
 }
 
-const OVERLAY_AUTOSAVE_KEY = 'overlayStudioAutosave';
-
 /**
  * G1 智能视频制作（方案 B：100% 完整保留原版独立 Overlay Studio v1.4.0 编辑器 + 工作台顶部双向工程桥接栏）
  *
@@ -49,11 +47,13 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
   const [engineExports, setEngineExports] = useState<any[]>([]);
   const [lintRes, setLintRes] = useState<any>(null);
 
-  const [iframeNonce, setIframeNonce] = useState(0);
+  const [editorGeneration, setEditorGeneration] = useState('');
   const [studioMode, setStudioMode] = useState<'ai_smart_edit' | 'overlay' | 'motion_lab'>('ai_smart_edit');
   const [drawerTab, setDrawerTab] = useState<null | 'versions' | 'feedback' | 'lint' | 'exports'>(null);
 
   const [newProjModal, setNewProjModal] = useState(false);
+  const [renameTitle, setRenameTitle] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [srtModal, setSrtModal] = useState(false);
   const [srtInput, setSrtInput] = useState('');
@@ -64,11 +64,39 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
   const [dirty, setDirty] = useState(false);
   const [saveError, setSaveError] = useState('');
 
-  const openReqSeqRef = useRef(0);
-  const saveSeqRef = useRef(0);
+  const loadSeqRef = useRef(0);
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const activeProjRef = useRef<any>(null);
-  activeProjRef.current = activeProj;
-  const lastSavedJsonRef = useRef<string>('');
+  const lastSavedJsonRef = useRef('');
+  const editorRef = useRef<HTMLIFrameElement>(null);
+  const retryRef = useRef<(() => void) | null>(null);
+  const activeKey = `gcw_video_selected_${projectId}`;
+  const editorKey = (id: number) => `gcw_video_editor_${id}:overlayStudioAutosave`;
+  const generationKey = (id: number) => `gcw_video_editor_${id}:generation`;
+  const savedKey = (id: number) => `gcw_video_saved_${id}`;
+
+  const applyProject = (project: any) => {
+    activeProjRef.current = project;
+    setActiveProj(project);
+  };
+
+  const coordinate = (run: () => Promise<void>) => {
+    const execute = async () => {
+      try {
+        await run();
+        retryRef.current = null;
+        setSaveError('');
+        return true;
+      } catch (error) {
+        retryRef.current = () => { void coordinate(run); };
+        setSaveError(error instanceof Error ? error.message : String(error));
+        return false;
+      }
+    };
+    const pending = queueRef.current.then(execute);
+    queueRef.current = pending;
+    return pending;
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -76,6 +104,7 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
   };
 
   const loadAll = async (preferVid?: number) => {
+    const seq = ++loadSeqRef.current;
     const [capData, projList, contentList, ruleList, expData] = await Promise.all([
       api.videoCapabilities().catch(() => null),
       api.listVideoProjects(projectId).catch(() => []),
@@ -83,145 +112,147 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
       api.listVideoFeedbackRules(projectId).catch(() => []),
       api.listEngineExports().catch(() => ({ items: [] })),
     ]);
+    if (seq !== loadSeqRef.current) return;
     setCaps(capData);
     setProjects(projList || []);
     setContents(contentList || []);
     setFeedbackRules(ruleList || []);
     setEngineExports(expData?.items || []);
 
-    const target = preferVid
-      ? projList.find((p: any) => p.id === preferVid)
-      : activeProj
-      ? projList.find((p: any) => p.id === activeProj.id) || projList[0]
-      : projList[0];
-    if (target) {
-      await openProject(target.id);
+    const targetId = preferVid ?? activeProjRef.current?.id ?? Number(localStorage.getItem(activeKey));
+    const target = projList.find((p: any) => p.id === targetId) ?? projList[0];
+    if (target) await openProject(target.id);
+  };
+
+  const normalize = (doc: any, title: string) => ({
+    version: 1,
+    projectName: title,
+    ...doc,
+    cards: Array.isArray(doc?.cards) ? doc.cards : Array.isArray(doc?.cues) ? doc.cues : [],
+  });
+
+  const readDocFromNativeEngine = (id: number, flush = false) => {
+    if (!id || activeProjRef.current?.id !== id || localStorage.getItem(activeKey) !== String(id)) {
+      throw new Error('无法确认编辑器所属工程，已保留当前缓存');
+    }
+    const frame = editorRef.current?.contentWindow as (Window & { gcwOverlayProjectId?: number }) | null;
+    if (flush && frame) {
+      if (frame.gcwOverlayProjectId !== id) throw new Error('原版编辑器尚未绑定此工程，请等待加载并重试');
+      frame.dispatchEvent(new Event('pagehide'));
+    }
+    const doc = JSON.parse(localStorage.getItem(editorKey(id)) || 'null')?.overlay;
+    if (!doc || !(Array.isArray(doc.cards) || Array.isArray(doc.cues))) {
+      throw new Error('工程编辑缓存无法读取，已停止保存及切换');
+    }
+    return doc;
+  };
+
+  const acknowledge = (project: any, rev: number, doc: string) => {
+    if (!Number.isInteger(rev)) throw new Error('保存响应缺少工程修订号');
+    const updated = { ...project, rev };
+    localStorage.setItem(savedKey(project.id), JSON.stringify({ rev, doc }));
+    applyProject(updated);
+    lastSavedJsonRef.current = doc;
+  };
+
+  const seedEditor = (id: number, doc: any) => {
+    const generation = crypto.randomUUID();
+    localStorage.setItem(generationKey(id), generation);
+    localStorage.setItem(editorKey(id), JSON.stringify({ overlay: doc }));
+    setEditorGeneration(generation);
+  };
+
+  const saveDraft = async (id: number) => {
+    const project = activeProjRef.current;
+    if (project?.id !== id) throw new Error('目标工程已切换，请重新执行操作');
+    const doc = JSON.stringify(readDocFromNativeEngine(id, true));
+    if (doc === lastSavedJsonRef.current) return;
+    const response = await api.patchVideoProject(id, {
+      draft_overlay_json: doc,
+      expected_rev: project.rev,
+    });
+    acknowledge(project, response.rev, doc);
+    setDirty(JSON.stringify(readDocFromNativeEngine(id, true)) !== doc);
+  };
+
+  const drainDraft = async (id: number) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await saveDraft(id);
+      if (JSON.stringify(readDocFromNativeEngine(id, true)) === lastSavedJsonRef.current) return;
+    }
+    throw new Error('工程仍在编辑，请完成编辑后重试');
+  };
+
+  const openProject = (id: number) => coordinate(async () => {
+    if (activeProjRef.current?.id === id) return;
+    const data = await api.getVideoProject(id);
+    if (data.project.project_id !== projectId) throw new Error('视频工程不属于当前工作台项目');
+    const previous = activeProjRef.current;
+    if (previous) await drainDraft(previous.id);
+
+    const serverDoc = normalize(JSON.parse(data.project.draft_overlay_json || 'null'), data.project.title);
+    const saved = JSON.parse(localStorage.getItem(savedKey(id)) || 'null');
+    const local = JSON.parse(localStorage.getItem(editorKey(id)) || 'null')?.overlay;
+    const recovered = saved && Number.isInteger(saved.rev) && Array.isArray(local?.cards)
+      && JSON.stringify(local) !== saved.doc;
+    if (recovered) {
+      const generation = crypto.randomUUID();
+      localStorage.setItem(generationKey(id), generation);
+      setEditorGeneration(generation);
+      lastSavedJsonRef.current = saved.doc;
+      applyProject({ ...data.project, rev: saved.rev });
     } else {
-      setActiveProj(null);
-      setVersions([]);
-      setLintRes(null);
+      seedEditor(id, serverDoc);
+      acknowledge(data.project, data.project.rev, JSON.stringify(serverDoc));
     }
-  };
-
-  /** FIX-B01/FINAL: 绑定 gcw_video_active_project_id 与每工程独立草稿缓存，不依赖会被原版覆盖的字段 */
-  const pushDocToNativeEngine = (docObj: any, projectName?: string, targetVid?: number) => {
-    const vid = targetVid ?? activeProjRef.current?.id;
-    const baseDoc = docObj && typeof docObj === 'object' ? docObj : { cards: [] };
-    const overlay = {
-      version: 1,
-      projectName: projectName || activeProjRef.current?.title || '工作台工程',
-      cards: Array.isArray(baseDoc.cards) ? baseDoc.cards : Array.isArray(baseDoc.cues) ? baseDoc.cues : [],
-      ...baseDoc,
-    };
-    const serialized = JSON.stringify(overlay);
-    lastSavedJsonRef.current = serialized;
-    setDirty(false);
-    setSaveError('');
-    if (vid) {
-      localStorage.setItem('gcw_video_active_project_id', String(vid));
-      localStorage.setItem(`gcw_video_draft_${vid}`, serialized);
-    }
-    localStorage.setItem(OVERLAY_AUTOSAVE_KEY, JSON.stringify({ overlay }));
-    setIframeNonce((n) => n + 1);
-  };
-
-  /** FIX-B01/FINAL: 校验当前活动工程身份（绝不把缺失身份视为通过），并同步备份到 per-project 缓存 */
-  const readDocFromNativeEngine = (expectVid?: number): any | null => {
-    try {
-      const boundId = Number(localStorage.getItem('gcw_video_active_project_id') || 0);
-      if (!expectVid || !boundId || boundId !== Number(expectVid)) {
-        return null;
-      }
-      const raw = localStorage.getItem(OVERLAY_AUTOSAVE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      const doc = parsed?.overlay || parsed;
-      if (doc && (Array.isArray(doc.cards) || Array.isArray(doc.cues))) {
-        localStorage.setItem(`gcw_video_draft_${expectVid}`, JSON.stringify(doc));
-        return doc;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
-
-  /** 统一保存协调器：返回 true 表示安全可切换，false 表示保存失败阻断切换 */
-  const flushDraftIfDirty = async (proj: any): Promise<boolean> => {
-    if (!proj?.id) return true;
-    const nativeDoc = readDocFromNativeEngine(proj.id);
-    if (!nativeDoc) return true;
-    const curStr = JSON.stringify(nativeDoc);
-    if (curStr === lastSavedJsonRef.current) return true;
-    const seq = ++saveSeqRef.current;
-    try {
-      const res = await api.patchVideoProject(proj.id, {
-        draft_overlay_json: curStr,
-        expected_rev: proj.rev,
-      });
-      if (seq !== saveSeqRef.current) return true;
-      if (res?.rev && activeProjRef.current?.id === proj.id) {
-        setActiveProj((prev: any) => (prev ? { ...prev, rev: res.rev } : prev));
-      }
-      // 仅当期间用户没有继续编辑新内容时才清除 dirty
-      const latestDoc = readDocFromNativeEngine(proj.id);
-      const latestStr = latestDoc ? JSON.stringify(latestDoc) : curStr;
-      lastSavedJsonRef.current = curStr;
-      setDirty(latestStr !== curStr);
-      setSaveError('');
-      return true;
-    } catch (e: any) {
-      setSaveError(e?.message || '自动保存草稿失败');
-      return false;
-    }
-  };
-
-  const openProject = async (vid: number, skipFlush = false) => {
-    if (!skipFlush && activeProjRef.current && activeProjRef.current.id !== vid) {
-      const ok = await flushDraftIfDirty(activeProjRef.current);
-      if (!ok) {
-        showToast('⚠️ 当前工程草稿保存失败，已阻止切换以防丢失修改，请先点击重试保存');
-        return;
-      }
-    }
-    const seq = ++openReqSeqRef.current;
-    const data = await api.getVideoProject(vid);
-    if (seq !== openReqSeqRef.current) return;
-    setActiveProj(data.project);
+    localStorage.setItem(activeKey, String(id));
     setVersions(data.versions || []);
-    setLintRes(data.project.lint_summary_json ? JSON.parse(data.project.lint_summary_json) : null);
-
-    // 优先恢复未同步的本地异常退出草稿，否则加载服务端草稿
-    let targetDoc: any = { cards: [] };
-    if (data.project.draft_overlay_json) {
-      try {
-        targetDoc = JSON.parse(data.project.draft_overlay_json);
-      } catch {
-        targetDoc = { cards: [] };
-      }
-    }
-    pushDocToNativeEngine(targetDoc, data.project.title, data.project.id);
-  };
+    setLintRes(JSON.parse(data.project.lint_summary_json || 'null'));
+    setDirty(Boolean(recovered));
+    if (recovered) showToast('已恢复此工程的未同步编辑');
+  });
 
   useEffect(() => {
-    loadAll();
+    const refresh = () => { void loadAll(); };
+    refresh();
+    window.addEventListener('gcw-video-project-created', refresh);
+    return () => window.removeEventListener('gcw-video-project-created', refresh);
   }, [projectId]);
 
-  // FIX-B04: 每 10 秒检测编辑器变动并自动保存草稿（带 expected_rev 并发控制）
   useEffect(() => {
-    const timer = setInterval(async () => {
-      const proj = activeProjRef.current;
-      if (!proj?.id) return;
-      const nativeDoc = readDocFromNativeEngine(proj.id);
-      if (!nativeDoc) return;
-      const curStr = JSON.stringify(nativeDoc);
-      if (curStr !== lastSavedJsonRef.current) {
-        setDirty(true);
-        await flushDraftIfDirty(proj);
+    let lastAutoSave = 0;
+    const timer = setInterval(() => {
+      const id = activeProjRef.current?.id;
+      if (!id) return;
+      try {
+        const changed = JSON.stringify(readDocFromNativeEngine(id)) !== lastSavedJsonRef.current;
+        setDirty(changed);
+        if (changed && !retryRef.current && Date.now() - lastAutoSave >= 10000) {
+          lastAutoSave = Date.now();
+          void coordinate(() => saveDraft(id));
+        }
+      } catch (error) {
+        setSaveError(String(error));
       }
-    }, 10000);
+    }, 500);
     return () => clearInterval(timer);
-  }, []);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (studioMode !== 'overlay' || caps?.engine?.reachable) return;
+    let disposed = false;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      if (++attempts >= 8) clearInterval(timer);
+      void api.videoCapabilities().then(result => {
+        if (!disposed && result?.engine?.reachable) setCaps(result);
+      }).catch(() => {});
+    }, 1500);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, [studioMode, caps?.engine?.reachable]);
 
   const createProject = async () => {
     if (!newTitle.trim()) return;
@@ -244,123 +275,143 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
   };
 
   const handleImportSrt = async () => {
-    if (!activeProj) return;
+    const id = activeProj?.id;
+    if (!id) return;
     setBusy('srt');
-    try {
-      const r = await api.importVideoSrt(activeProj.id, {
+    await coordinate(async () => {
+      await drainDraft(id);
+      const project = activeProjRef.current;
+      const result = await api.importVideoSrt(id, {
         srt_text: srtInput.trim() || undefined,
         content_id: selectedContentId ? Number(selectedContentId) : undefined,
+        expected_rev: project.rev,
       });
+      acknowledge({ ...project, ...result.project }, result.rev, lastSavedJsonRef.current);
       setSrtModal(false);
       setSrtInput('');
-      await openProject(activeProj.id);
-      showToast(`✅ 已导入 ${r.line_count} 句字幕（总时长 ${(r.duration_ms / 1000).toFixed(1)}s），可点击「AI编排→推入编辑台」`);
-    } catch (e: any) {
-      showToast('导入失败：' + e.message);
-    } finally {
-      setBusy('');
-    }
+      showToast(`已导入 ${result.line_count} 句字幕`);
+    });
+    setBusy('');
   };
 
   const handleCompileAndPush = async () => {
-    if (!activeProj) return;
+    const id = activeProj?.id;
+    if (!id) return;
     setBusy('compile');
-    try {
-      const r = await api.compileVideoOverlay(activeProj.id, true);
-      setLintRes(r.lint);
-      await openProject(activeProj.id);
-      pushDocToNativeEngine(r.doc, activeProj.title);
-      const labCnt = r.doc?.lab_cards?.length || 0;
-      const mode = r.meta?.execution_mode || 'degraded_rule_fallback';
-      if (r.meta?.degraded || mode !== 'real_llm') {
-        showToast(`⚠ 模型调用已降级（${r.meta?.fallback_reason || mode}），规则生成 v${r.version_no}（原版 ${r.doc.cards?.length || 0} 卡）`);
-      } else {
-        showToast(`✅ 真实模型 (${r.meta?.model}) 编排 v${r.version_no}：原版 ${r.doc.cards?.length || 0} 卡 + 工坊 ${labCnt} 卡（DNA v${r.meta?.dna_version}）`);
-      }
-    } catch (e: any) {
-      showToast('AI 编排失败：' + e.message);
-    } finally {
-      setBusy('');
-    }
+    await coordinate(async () => {
+      await drainDraft(id);
+      const project = activeProjRef.current;
+      const prior = lastSavedJsonRef.current;
+      const result = await api.compileVideoOverlay(id, true, project.rev);
+      const latest = JSON.stringify(readDocFromNativeEngine(id, true));
+      const doc = normalize(result.doc, project.title);
+      acknowledge(project, result.rev, JSON.stringify(doc));
+      if (latest === prior) seedEditor(id, doc);
+      setDirty(latest !== prior);
+      setLintRes(result.lint);
+      showToast(latest === prior ? `已生成编排 v${result.version_no}` : '已生成编排版本，当前编辑已保留');
+      void api.getVideoProject(id).then(detail => {
+        if (activeProjRef.current?.id === id) setVersions(detail.versions || []);
+      }).catch(() => showToast('版本已保存，历史列表暂时无法刷新'));
+    });
+    setBusy('');
   };
 
-  const handleSyncSaveFromEngine = async () => {
-    if (!activeProj) {
-      showToast('请先在左侧选择或新建一个工作台视频工程');
-      return;
-    }
-    const nativeDoc = readDocFromNativeEngine(activeProj.id);
-    const items = nativeDoc?.cards || nativeDoc?.cues;
-    if (!nativeDoc || !Array.isArray(items)) {
-      showToast('当前原版编辑台尚未有可保存的动效编排（可先在编辑台载入示例或添加卡片）');
-      return;
-    }
-    setBusy('save');
-    try {
-      const r = await api.saveVideoVersion(activeProj.id, nativeDoc, '从原版 Overlay Studio 同步保存', activeProj.rev);
-      setLintRes(r.lint);
-      lastSavedJsonRef.current = JSON.stringify(nativeDoc);
-      setDirty(false);
-      await openProject(activeProj.id, true);
-      showToast(`✅ 已同步原版编辑台状态至工作台版本 v${r.version_no}（${items.length} 张卡）`);
-    } catch (e: any) {
-      showToast('同步保存失败：' + e.message);
-    } finally {
-      setBusy('');
-    }
+  const handleSyncSaveFromEngine = () => {
+    const id = activeProj?.id;
+    if (!id) return;
+    void coordinate(async () => {
+      const project = activeProjRef.current;
+      const doc = readDocFromNativeEngine(id, true);
+      const saved = await api.saveVideoVersion(id, doc, '从原版 Overlay Studio 同步保存', project.rev);
+      acknowledge(project, saved.rev, JSON.stringify(doc));
+      setDirty(JSON.stringify(readDocFromNativeEngine(id, true)) !== JSON.stringify(doc));
+      setLintRes(saved.lint);
+      showToast(`已同步保存版本 v${saved.version_no}`);
+      void api.getVideoProject(id).then(detail => {
+        if (activeProjRef.current?.id === id) setVersions(detail.versions || []);
+      }).catch(() => showToast('版本已保存，历史列表暂时无法刷新'));
+    });
   };
 
-  const handleRenameProject = async () => {
+  const handleRenameProject = () => {
     if (!activeProj) return;
-    const nextTitle = window.prompt('输入新的视频工程名称：', activeProj.title);
-    if (!nextTitle || !nextTitle.trim() || nextTitle.trim() === activeProj.title) return;
-    try {
-      await api.patchVideoProject(activeProj.id, { title: nextTitle.trim(), expected_rev: activeProj.rev });
-      await loadAll(activeProj.id);
-      showToast('✅ 工程已重命名');
-    } catch (e: any) {
-      showToast('重命名失败：' + e.message);
-    }
+    const id = activeProj.id;
+    const title = renameTitle?.trim();
+    if (!title || title === activeProj.title) return;
+    void coordinate(async () => {
+      await drainDraft(id);
+      const project = activeProjRef.current;
+      const result = await api.patchVideoProject(id, { title, expected_rev: project.rev });
+      acknowledge({ ...project, title }, result.rev, lastSavedJsonRef.current);
+      setProjects(items => items.map(item => item.id === id ? { ...item, title } : item));
+      setRenameTitle(null);
+      showToast('工程已重命名');
+    });
   };
 
   const handleDuplicateProject = async () => {
-    if (!activeProj) return;
-    try {
-      await flushDraftIfDirty(activeProj);
-      const r = await api.duplicateVideoProject(activeProj.id);
-      if (r?.project?.id) {
-        await loadAll(r.project.id);
-        showToast(`✅ 已复制工程「${r.project.title}」`);
-      }
-    } catch (e: any) {
-      showToast('复制失败：' + e.message);
-    }
+    const id = activeProj?.id;
+    if (!id) return;
+    let copyId: number | undefined;
+    const ok = await coordinate(async () => {
+      await drainDraft(id);
+      const response = await api.duplicateVideoProject(id, activeProjRef.current.rev);
+      copyId = response.project.id;
+      setProjects(items => [response.project, ...items]);
+      showToast(`已复制工程「${response.project.title}」`);
+    });
+    if (ok && copyId) await openProject(copyId);
   };
 
   const handleDeleteProject = async () => {
-    if (!activeProj) return;
-    if (!window.confirm(`确认删除视频工程「${activeProj.title}」及其全部历史版本？此操作不可恢复。`)) return;
-    try {
-      await api.deleteVideoProject(activeProj.id);
-      setActiveProj(null);
-      await loadAll();
-      showToast('✅ 工程已删除');
-    } catch (e: any) {
-      showToast('删除失败：' + e.message);
-    }
+    const id = activeProj?.id;
+    if (!id) return;
+    const ok = await coordinate(async () => {
+      await drainDraft(id);
+      await api.deleteVideoProject(id, activeProjRef.current.rev);
+      setConfirmDelete(false);
+      applyProject(null);
+      localStorage.removeItem(activeKey);
+      localStorage.removeItem(savedKey(id));
+      setVersions([]);
+    });
+    if (ok) await loadAll();
   };
 
-  const handleRestoreVersionToEngine = async (verId: number) => {
-    if (!activeProj) return;
-    try {
-      const r = await api.restoreVideoVersion(activeProj.id, verId, activeProj.rev);
-      setLintRes(r.lint);
-      pushDocToNativeEngine(r.doc, activeProj.title, activeProj.id);
-      await openProject(activeProj.id, true);
-      showToast(`✅ 已将历史版本 v${r.restored_version_no} 恢复并载入原版编辑台`);
-    } catch (e: any) {
-      showToast('恢复失败：' + e.message);
-    }
+  const resolveConflict = () => {
+    const id = activeProj?.id;
+    if (!id || !window.confirm('保留本地编辑，并用它覆盖服务端当前草稿？历史版本会保留。')) return;
+    void coordinate(async () => {
+      const detail = await api.getVideoProject(id);
+      const project = activeProjRef.current;
+      const doc = JSON.stringify(readDocFromNativeEngine(id, true));
+      const result = await api.patchVideoProject(id, {
+        draft_overlay_json: doc,
+        expected_rev: detail.project.rev,
+      });
+      acknowledge({ ...project, ...detail.project }, result.rev, doc);
+      setVersions(detail.versions);
+      setDirty(JSON.stringify(readDocFromNativeEngine(id, true)) !== doc);
+    });
+  };
+
+  const handleRestoreVersionToEngine = (verId: number) => {
+    const id = activeProj?.id;
+    if (!id) return;
+    void coordinate(async () => {
+      await drainDraft(id);
+      const project = activeProjRef.current;
+      const prior = lastSavedJsonRef.current;
+      const restored = await api.restoreVideoVersion(id, verId, project.rev);
+      const latest = JSON.stringify(readDocFromNativeEngine(id, true));
+      const doc = normalize(restored.doc, project.title);
+      acknowledge(project, restored.rev, JSON.stringify(doc));
+      if (latest === prior) seedEditor(id, doc);
+      setDirty(latest !== prior);
+      setLintRes(restored.lint);
+      showToast(latest === prior ? `已恢复历史版本 v${restored.restored_version_no}` : '已恢复服务端历史版本，恢复期间的本地编辑已保留');
+    });
   };
 
   const handleProposeFeedback = async () => {
@@ -451,7 +502,7 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
             <Plus className="w-3.5 h-3.5" /> 新建
           </button>
           <button
-            onClick={handleRenameProject}
+            onClick={() => setRenameTitle(activeProj.title)}
             disabled={!activeProj}
             title="重命名当前工程"
             className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40"
@@ -467,7 +518,7 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
             <Copy className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={handleDeleteProject}
+            onClick={() => setConfirmDelete(true)}
             disabled={!activeProj}
             title="删除当前工程（需确认）"
             className="p-1 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 disabled:opacity-40"
@@ -477,12 +528,15 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
           {dirty && <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 gcw-text-meta">未保存</span>}
           {saveError && (
             <button
-              onClick={() => activeProj && flushDraftIfDirty(activeProj)}
+              onClick={() => retryRef.current?.()}
               className="px-2 py-0.5 rounded bg-rose-500/25 border border-rose-500/50 text-rose-200 gcw-text-meta"
               title={saveError}
             >
-              保存失败 · 重试
+              保存失败 · 重试：{saveError}
             </button>
+          )}
+          {saveError.includes('并发冲突') && (
+            <button onClick={resolveConflict} className="gcw-btn-cyan px-2 py-1">使用本地草稿解决冲突</button>
           )}
           <span
             className={`px-2 py-0.5 rounded gcw-text-meta border flex items-center gap-1 ${
@@ -517,7 +571,7 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
           </button>
           <button
             onClick={handleSyncSaveFromEngine}
-            disabled={!activeProj || busy === 'save'}
+            disabled={!activeProj}
             className="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-xs text-emerald-200 flex items-center gap-1 disabled:opacity-40"
             title="将下方原版编辑台当前进度保存为工作台不可变版本"
           >
@@ -579,17 +633,18 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
             onJumpPublish={onJumpPublish}
           />
         ) : studioMode === 'overlay' ? (
-          engine?.reachable ? (
+          engine?.reachable && activeProj ? (
             <iframe
-              key={iframeNonce}
-              src="/overlay-engine/"
+              key={editorGeneration}
+              ref={editorRef}
+              src={`/gcw-overlay-project/${activeProj.id}/?generation=${editorGeneration}`}
               title="Overlay Studio v1.4.0 原版完整编辑器"
               className="w-full flex-1 border-0 bg-[#090d16]"
             />
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs gap-2 p-6">
               <Clapperboard className="w-8 h-8 text-slate-600" />
-              <div>独立 Overlay Studio 引擎（http://127.0.0.1:5177/overlay-engine/）当前未启动</div>
+              <div>{engine?.reachable ? '请先选择或新建视频工程' : '独立 Overlay Studio 引擎当前未启动'}</div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={async () => {
@@ -744,6 +799,32 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
         )}
       </div>
 
+      {renameTitle !== null && (
+        <div role="dialog" aria-label="重命名视频工程" className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+          <div className="w-96 bg-[#0f172a] border border-slate-700 rounded-xl p-4 space-y-3">
+            <label htmlFor="gcw-video-rename">视频工程名称</label>
+            <input id="gcw-video-rename" value={renameTitle} onChange={e => setRenameTitle(e.target.value)}
+              className="gcw-input w-full p-2" autoFocus />
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setRenameTitle(null)} className="gcw-btn-cyan px-3 py-1">取消</button>
+              <button onClick={handleRenameProject} disabled={!renameTitle.trim()} className="gcw-btn-cyan px-3 py-1">保存名称</button>
+            </div>
+            {saveError && <p role="alert">{saveError}</p>}
+          </div>
+        </div>
+      )}
+      {confirmDelete && (
+        <div role="dialog" aria-label="删除视频工程" className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+          <div className="w-96 bg-[#0f172a] border border-slate-700 rounded-xl p-4 space-y-3">
+            <p>确认删除「{activeProj?.title}」及全部历史版本？此操作不可恢复。</p>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setConfirmDelete(false)} className="gcw-btn-cyan px-3 py-1">取消</button>
+              <button onClick={handleDeleteProject} className="bg-rose-700 rounded px-3 py-1">确认删除</button>
+            </div>
+            {saveError && <p role="alert">{saveError}</p>}
+          </div>
+        </div>
+      )}
       {/* 新建工作台工程弹窗 */}
       {newProjModal && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">

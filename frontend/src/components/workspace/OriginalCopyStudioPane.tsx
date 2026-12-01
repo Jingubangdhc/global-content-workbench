@@ -72,6 +72,7 @@ export default function OriginalCopyStudioPane({
   const [showHistory, setShowHistory] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [savingVer, setSavingVer] = useState(false);
+  const [creatingVideo, setCreatingVideo] = useState(false);
   const [msg, setMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
 
@@ -775,6 +776,34 @@ export default function OriginalCopyStudioPane({
                         <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 gcw-text-meta">异常：空正文</span>
                       )}
                     </div>
+                    <button
+                      type="button"
+                      disabled={isEmptyAnomaly || creatingVideo}
+                      className="gcw-btn-cyan px-2.5 py-0.5 rounded gcw-text-tag shrink-0 disabled:opacity-40"
+                      onClick={async () => {
+                        setCreatingVideo(true);
+                        setErrMsg('');
+                        setMsg('');
+                        try {
+                          const video = await api.createVideoProject({
+                            project_id: projectId,
+                            topic_id: topicId,
+                            original_version_id: v.id,
+                            title: v.title || topicTitle,
+                          });
+                          window.dispatchEvent(new Event('gcw-video-project-created'));
+                          if (currentTopicIdRef.current === topicId) {
+                            setMsg(`已从文案版本 #${v.version_no} 创建视频工程 #${video.id}「${video.title}」`);
+                          }
+                        } catch (error) {
+                          if (currentTopicIdRef.current === topicId) setErrMsg(String(error));
+                        } finally {
+                          setCreatingVideo(false);
+                        }
+                      }}
+                    >
+                      创建视频工程
+                    </button>
                     <button
                       type="button"
                       disabled={isEmptyAnomaly}

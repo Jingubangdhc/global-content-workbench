@@ -1,7 +1,7 @@
 # Global Content Workbench · 项目当前状态 (PROJECT_STATUS.md)
 
-- **当前本机候选版本**：`v0.3.2-rc`（`GCW-VIDEO-STUDIO-V1.0-B-FINAL`：保存安全协调、工程切换阻断与重试、路由唯一性与 Vite 生产构建全通过）
-- **开发分支**：`feat/koubo-p2-chatcut-antigravity`
+- **A/B 独立修复候选版本**：`v0.3.3-rc`（工程级本地恢复、修订号保护及 TopicHub 原创文案版本关联）
+- **候选源码分支**：`review/gcw-uat-r4`
 - **GitHub 独立审查分支**：`review/gcw-uat-r4`（不触碰 `main`，待 ChatGPT 独立审查与用户最终验收）
 - **当前状态**：等待独立审查与最终验收（未标记正式稳定版，未打包 EXE）
 

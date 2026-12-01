@@ -54,7 +54,7 @@ export default function App() {
   const [searchSeedKw, setSearchSeedKw] = useState<string | null>(null);
   const [focusTopicTarget, setFocusTopicTarget] = useState<{ projectId: number; topicId: number; token: number } | null>(null);
   const [activeContentId, setActiveContentId] = useState<number | null>(null);
-  const [autoExtractToken, setAutoExtractToken] = useState<number>(0);
+  const [autoExtractToken] = useState<number>(0);
   const [xrayTarget, setXrayTarget] = useState<{ query: string; platform: string } | null>(null);
   const [fontScale, setFontScale] = useState<FontScaleKey>(() => {
     const saved = (localStorage.getItem('gcw_font_scale') || 'comfortable') as FontScaleKey;
@@ -439,7 +439,7 @@ export default function App() {
         )}
         {mountedPages.includes('video') && (
           <div className={page === 'video' ? 'h-full w-full flex flex-col min-h-0' : 'hidden'}>
-            <VideoStudio projectId={projectId} onJumpPublish={() => setPage('publish')} />
+            <VideoStudio key={projectId} projectId={projectId} onJumpPublish={() => setPage('publish')} />
           </div>
         )}
         {mountedPages.includes('publish') && (

@@ -265,22 +265,21 @@ export const api = {
       topic_id?: number;
     }
   ) => req(`/api/video/projects/${vid}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  delVideoProject: (vid: number) => req(`/api/video/projects/${vid}`, { method: 'DELETE' }),
-  duplicateVideoProject: (vid: number) =>
-    req(`/api/video/projects/${vid}/duplicate`, { method: 'POST' }),
-  deleteVideoProject: (vid: number) =>
-    req(`/api/video/projects/${vid}`, { method: 'DELETE' }),
-  importVideoSrt: (vid: number, body: { srt_text?: string; content_id?: number }) =>
+  duplicateVideoProject: (vid: number, rev: number) =>
+    req(`/api/video/projects/${vid}/duplicate?expected_rev=${rev}`, { method: 'POST' }),
+  deleteVideoProject: (vid: number, rev: number) =>
+    req(`/api/video/projects/${vid}?expected_rev=${rev}`, { method: 'DELETE' }),
+  importVideoSrt: (vid: number, body: { srt_text?: string; content_id?: number; expected_rev: number }) =>
     req(`/api/video/projects/${vid}/import-srt`, { method: 'POST', body: JSON.stringify(body) }),
-  uploadReferenceVideo: async (vid: number, file: File) => {
+  uploadReferenceVideo: async (vid: number, file: File, expectedRev: number) => {
     const fd = new FormData();
     fd.append('file', file);
-    const res = await fetch(`/api/video/projects/${vid}/upload-video`, { method: 'POST', body: fd });
+    const res = await fetch(`/api/video/projects/${vid}/upload-video?expected_rev=${expectedRev}`, { method: 'POST', body: fd });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
   },
-  compileVideoOverlay: (vid: number, use_llm = true) =>
-    req(`/api/video/projects/${vid}/compile`, { method: 'POST', body: JSON.stringify({ use_llm }) }),
+  compileVideoOverlay: (vid: number, use_llm: boolean, expected_rev: number) =>
+    req(`/api/video/projects/${vid}/compile`, { method: 'POST', body: JSON.stringify({ use_llm, expected_rev }) }),
   lintVideoOverlay: (vid: number, doc?: any) =>
     req(`/api/video/projects/${vid}/lint`, { method: 'POST', body: JSON.stringify({ doc }) }),
   saveVideoVersion: (vid: number, doc: any, note = '手动保存版本', expected_rev?: number) =>

@@ -83,6 +83,15 @@ def _bump_project_rev(conn, vid: int) -> int:
     return next_rev
 
 
+def _require_project_rev(conn, vid: int, expected_rev: int | None) -> int:
+    current = _get_project_rev(conn, vid)
+    if expected_rev is None:
+        raise HTTPException(428, "修改视频工程需要 expected_rev")
+    if expected_rev != current:
+        raise HTTPException(409, f"并发冲突：工程当前修订号为 r{current}，请求基于 r{expected_rev}")
+    return current
+
+
 @router.patch("/projects/{vid}")
 def api_patch_video_project(vid: int, body: PatchVideoProjectBody):
     """FIX-B02/B03: 唯一工程 PATCH 接口（合并重复路由），使用 BEGIN IMMEDIATE + expected_rev 原子并发控制。"""
@@ -93,10 +102,7 @@ def api_patch_video_project(vid: int, body: PatchVideoProjectBody):
         if not row:
             conn.rollback()
             raise HTTPException(404, "未找到视频工程")
-        cur_rev = _get_project_rev(conn, vid)
-        if body.expected_rev is not None and int(body.expected_rev) != cur_rev:
-            conn.rollback()
-            raise HTTPException(409, f"并发冲突：工程当前修订号为 r{cur_rev}，你的请求基于过期修订号 r{body.expected_rev}，拒绝静默覆盖")
+        cur_rev = _require_project_rev(conn, vid, body.expected_rev)
 
         fields = []
         vals: list[Any] = []
@@ -118,6 +124,9 @@ def api_patch_video_project(vid: int, body: PatchVideoProjectBody):
         if body.draft_overlay_json is not None:
             fields.append("draft_overlay_json = ?")
             vals.append(body.draft_overlay_json)
+        if (body.topic_id is not None and row["original_version_id"] is not None
+                and body.topic_id != row["topic_id"]):
+            raise HTTPException(409, "已关联原创文案版本的工程不能改绑到其他选题")
         if body.topic_id is not None:
             fields.append("topic_id = ?")
             vals.append(body.topic_id)
@@ -145,24 +154,27 @@ def api_patch_video_project(vid: int, body: PatchVideoProjectBody):
 
 
 @router.post("/projects/{vid}/duplicate")
-def api_duplicate_video_project(vid: int):
+def api_duplicate_video_project(vid: int, expected_rev: int | None = Query(None)):
     """B03: 复制视频工程及当前草稿。"""
     conn = get_conn()
     try:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
         if not row:
             raise HTTPException(404, "未找到源视频工程")
+        _require_project_rev(conn, vid, expected_rev)
         cur = conn.execute(
             """INSERT INTO video_projects(
-                   project_id, topic_id, content_id, transcript_id, title,
+                   project_id, topic_id, content_id, transcript_id, original_version_id, title,
                    aspect_ratio, fps, duration_ms, theme, reference_video_path,
                    srt_text, srt_json, draft_overlay_json, lint_summary_json, status
-               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')""",
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')""",
             (
                 row["project_id"],
                 row["topic_id"],
                 row["content_id"],
                 row["transcript_id"],
+                row["original_version_id"],
                 f"{row['title']}（副本）"[:120],
                 row["aspect_ratio"],
                 row["fps"],
@@ -184,7 +196,7 @@ def api_duplicate_video_project(vid: int):
 
 
 @router.delete("/projects/{vid}")
-def api_delete_video_project(vid: int):
+def api_delete_video_project(vid: int, expected_rev: int | None = Query(None)):
     """FIX-B02: 唯一工程 DELETE 接口，使用真实表名 video_render_versions 与 render_jobs 原子级联清理，绝不吞异常且不误删共享素材。"""
     conn = get_conn()
     try:
@@ -193,6 +205,7 @@ def api_delete_video_project(vid: int):
         if not row:
             conn.rollback()
             raise HTTPException(404, "未找到视频工程")
+        _require_project_rev(conn, vid, expected_rev)
         conn.execute("DELETE FROM video_render_versions WHERE video_project_id = ?", (vid,))
         conn.execute("DELETE FROM render_jobs WHERE video_project_id = ?", (vid,))
         conn.execute("DELETE FROM app_settings WHERE key = ?", (f"video_proj_rev_{vid}",))
@@ -270,6 +283,7 @@ class VideoProjectCreate(BaseModel):
     topic_id: Optional[int] = None
     content_id: Optional[int] = None
     transcript_id: Optional[int] = None
+    original_version_id: Optional[int] = None
     title: str
     aspect_ratio: str = "16:9"
     fps: float = 30
@@ -292,17 +306,38 @@ def api_create_video_project(body: VideoProjectCreate):
     if body.aspect_ratio not in ("16:9", "9:16", "4:3"):
         raise HTTPException(400, "aspect_ratio 仅支持 16:9 / 9:16 / 4:3")
     conn = get_conn()
-    cur = conn.execute(
-        """INSERT INTO video_projects(project_id, topic_id, content_id, transcript_id, title, aspect_ratio, fps, theme)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (body.project_id, body.topic_id, body.content_id, body.transcript_id, body.title.strip() or "未命名视频工程", body.aspect_ratio, body.fps, body.theme),
-    )
-    vid = cur.lastrowid
-    _audit(conn, "project_created", "video_project", str(vid), "ok", f"新建视频工程：{body.title}")
-    conn.commit()
-    row = dict(conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone())
-    conn.close()
-    return row
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        topic_id = body.topic_id
+        content_id = body.content_id
+        if body.original_version_id is not None:
+            version = conn.execute(
+                "SELECT topic_id, project_id, primary_content_id, content_markdown "
+                "FROM studio_original_versions WHERE id = ?",
+                (body.original_version_id,),
+            ).fetchone()
+            if not version or version["project_id"] != body.project_id or not version["topic_id"]:
+                raise HTTPException(404, "未找到当前项目下的选题原创文案版本")
+            if topic_id is not None and topic_id != version["topic_id"]:
+                raise HTTPException(409, "原创文案版本与当前选题不匹配")
+            if not (version["content_markdown"] or "").strip():
+                raise HTTPException(422, "无法从空白原创文案创建工程")
+            topic_id = version["topic_id"]
+            content_id = version["primary_content_id"]
+        cur = conn.execute(
+            """INSERT INTO video_projects(project_id, topic_id, content_id, transcript_id,
+                   original_version_id, title, aspect_ratio, fps, theme)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (body.project_id, topic_id, content_id, body.transcript_id, body.original_version_id,
+             body.title.strip() or "未命名视频工程", body.aspect_ratio, body.fps, body.theme),
+        )
+        vid = cur.lastrowid
+        _audit(conn, "project_created", "video_project", str(vid), "ok", f"新建视频工程：{body.title}")
+        row = dict(conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone())
+        conn.commit()
+        return row
+    finally:
+        conn.close()
 
 
 @router.get("/projects/{vid}")
@@ -321,6 +356,7 @@ def api_get_video_project(vid: int):
 
 
 class SrtImportBody(BaseModel):
+    expected_rev: int | None = None
     srt_text: Optional[str] = None
     content_id: Optional[int] = None
 
@@ -329,10 +365,16 @@ class SrtImportBody(BaseModel):
 def api_import_srt(vid: int, body: SrtImportBody):
     """A01：导入 SRT 字幕文本，或从现有文案提取工坊（transcripts）一键导入真实时间码。"""
     conn = get_conn()
+    conn.execute("BEGIN IMMEDIATE")
     proj = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
     if not proj:
         conn.close()
         raise HTTPException(404, "未找到视频工程")
+    try:
+        _require_project_rev(conn, vid, body.expected_rev)
+    except HTTPException:
+        conn.close()
+        raise
 
     srt_text = (body.srt_text or "").strip()
     lines: list[dict[str, Any]] = []
@@ -370,38 +412,44 @@ def api_import_srt(vid: int, body: SrtImportBody):
         (srt_text, json.dumps(lines, ensure_ascii=False), dur_ms, linked_cid, linked_tid, vid),
     )
     _audit(conn, "srt_imported", "video_project", str(vid), "ok", f"导入 {len(lines)} 条字幕，总时长 {dur_ms/1000:.1f}s")
+    rev = _bump_project_rev(conn, vid)
     conn.commit()
     row = dict(conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone())
     conn.close()
-    return {"ok": True, "line_count": len(lines), "duration_ms": dur_ms, "lines": lines, "project": row}
+    return {"ok": True, "rev": rev, "line_count": len(lines), "duration_ms": dur_ms, "lines": lines, "project": row}
 
 
 @router.post("/projects/{vid}/upload-video")
-async def api_upload_reference_video(vid: int, file: UploadFile = File(...)):
-    """A05/A11：上传本地 H.264 参考视频（仅保存至受控目录，防路径穿越）。"""
-    conn = get_conn()
-    proj = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
-    if not proj:
-        conn.close()
-        raise HTTPException(404, "未找到视频工程")
+async def api_upload_reference_video(vid: int, file: UploadFile = File(...), expected_rev: int | None = Query(None)):
+    """保存独立参考视频文件，并按工程修订号原子更新关联。"""
     try:
         fname = safe_filename(file.filename or "ref.mp4", {".mp4", ".mov", ".webm", ".m4v"})
     except ValueError as e:
-        conn.close()
         raise HTTPException(400, str(e))
-
-    dst = VIDEO_UPLOADS_DIR / f"vp_{vid}_{fname}"
-    raw = await file.read()
-    if len(raw) > 500 * 1024 * 1024:
-        conn.close()
+    limit = 500 * 1024 * 1024
+    raw = await file.read(limit + 1)
+    if len(raw) > limit:
         raise HTTPException(400, "参考视频大小不能超过 500MB")
-    dst.write_bytes(raw)
-    rel = str(dst.relative_to(VIDEO_UPLOADS_DIR))
-    conn.execute("UPDATE video_projects SET reference_video_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (rel, vid))
-    _audit(conn, "reference_video_uploaded", "video_project", str(vid), "ok", f"上传参考视频 {rel}")
-    conn.commit()
-    conn.close()
-    return {"ok": True, "reference_video_path": rel, "stream_url": f"/api/video/projects/{vid}/reference-video"}
+
+    dst = VIDEO_UPLOADS_DIR / f"vp_{vid}_{uuid.uuid4().hex}_{fname}"
+    rel = dst.name
+    conn = get_conn()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        if not conn.execute("SELECT id FROM video_projects WHERE id = ?", (vid,)).fetchone():
+            raise HTTPException(404, "未找到视频工程")
+        _require_project_rev(conn, vid, expected_rev)
+        dst.write_bytes(raw)
+        conn.execute("UPDATE video_projects SET reference_video_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (rel, vid))
+        _audit(conn, "reference_video_uploaded", "video_project", str(vid), "ok", f"上传参考视频 {rel}")
+        rev = _bump_project_rev(conn, vid)
+        conn.commit()
+    except Exception:
+        dst.unlink(missing_ok=True)
+        raise
+    finally:
+        conn.close()
+    return {"ok": True, "rev": rev, "reference_video_path": rel, "stream_url": f"/api/video/projects/{vid}/reference-video"}
 
 
 @router.get("/projects/{vid}/reference-video")
@@ -418,11 +466,13 @@ def api_stream_reference_video(vid: int):
 
 
 class CompileBody(BaseModel):
+    expected_rev: int | None = None
     use_llm: bool = True
     simulate_llm_failure: bool = False
 
 
 class LabCardAttachBody(BaseModel):
+    expected_rev: int | None = None
     asset_id: str
     start: float = 0.0
     end: float = 4.5
@@ -434,6 +484,7 @@ class LabCardAttachBody(BaseModel):
 def api_compile_overlay(vid: int, body: CompileBody):
     """R4：基于真实 SRT、R1 统一注册中心已验收资产与 R5 已批准 Style DNA 执行 AI 视觉导演编排。"""
     conn = get_conn()
+    conn.execute("BEGIN")
     proj = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
     if not proj:
         conn.close()
@@ -442,6 +493,11 @@ def api_compile_overlay(vid: int, body: CompileBody):
         conn.close()
         raise HTTPException(400, "请先导入 SRT 字幕后再执行 AI 编排")
 
+    try:
+        _require_project_rev(conn, vid, body.expected_rev)
+    except HTTPException:
+        conn.close()
+        raise
     srt_lines = json.loads(proj["srt_json"])
     approved = [
         r["proposed_rule"]
@@ -450,6 +506,7 @@ def api_compile_overlay(vid: int, body: CompileBody):
             (proj["project_id"],),
         ).fetchall()
     ]
+    conn.close()
     res = compile_overlay_from_srt(
         srt_lines=srt_lines,
         aspect_ratio=proj["aspect_ratio"] or "16:9",
@@ -465,6 +522,13 @@ def api_compile_overlay(vid: int, body: CompileBody):
     doc_str = json.dumps(doc, ensure_ascii=False)
     checksum = sha256_text(doc_str)
 
+    conn = get_conn()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        _require_project_rev(conn, vid, body.expected_rev)
+    except HTTPException:
+        conn.close()
+        raise
     max_v = conn.execute("SELECT COALESCE(MAX(version_no), 0) FROM video_render_versions WHERE video_project_id = ?", (vid,)).fetchone()[0]
     mode_label = res["meta"].get("execution_mode", "degraded_rule_fallback")
     cur = conn.execute(
@@ -480,9 +544,10 @@ def api_compile_overlay(vid: int, body: CompileBody):
         (doc_str, ver_id, json.dumps(lint_res, ensure_ascii=False), res["duration_ms"], "lint_passed" if lint_res["passed"] else "compiled", vid),
     )
     _audit(conn, "overlay_compiled", "video_project", str(vid), mode_label, f"生成 v{max_v + 1}（原版 {len(doc['cards'])} 卡 + 工坊 {len(doc.get('lab_cards', []))} 卡）", res["meta"])
+    rev = _bump_project_rev(conn, vid)
     conn.commit()
     conn.close()
-    return {"ok": True, "version_id": ver_id, "version_no": max_v + 1, "doc": doc, "lint": lint_res, "meta": res["meta"]}
+    return {"ok": True, "rev": rev, "version_id": ver_id, "version_no": max_v + 1, "doc": doc, "lint": lint_res, "meta": res["meta"]}
 
 
 @router.post("/projects/{vid}/lab-cards")
@@ -497,10 +562,16 @@ def api_attach_lab_card(vid: int, body: LabCardAttachBody):
         raise HTTPException(400, "结束时间必须大于开始时间")
 
     conn = get_conn()
+    conn.execute("BEGIN IMMEDIATE")
     proj = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
     if not proj:
         conn.close()
         raise HTTPException(404, "未找到视频工程")
+    try:
+        _require_project_rev(conn, vid, body.expected_rev)
+    except HTTPException:
+        conn.close()
+        raise
     doc = json.loads(proj["draft_overlay_json"]) if proj["draft_overlay_json"] else {"version": 1, "ratio": "h", "theme": "dark", "exportFps": 30, "cards": [], "lab_cards": []}
     lab_cards = list(doc.get("lab_cards") or [])
     new_card = {
@@ -527,9 +598,10 @@ def api_attach_lab_card(vid: int, body: LabCardAttachBody):
     conn.execute("UPDATE video_projects SET draft_overlay_json = ?, current_version_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (doc_str, ver_id, vid))
     conn.execute("UPDATE motion_assets SET usage_count = usage_count + 1 WHERE asset_id = ?", (asset["asset_id"],))
     _audit(conn, "lab_card_attached", "video_project", str(vid), "ok", f"挂载工坊卡片 {asset['asset_id']} [{new_card['start']}s-{new_card['end']}s]")
+    rev = _bump_project_rev(conn, vid)
     conn.commit()
     conn.close()
-    return {"ok": True, "version_id": ver_id, "version_no": max_v + 1, "lab_card": new_card, "lab_cards_total": len(lab_cards)}
+    return {"ok": True, "rev": rev, "version_id": ver_id, "version_no": max_v + 1, "lab_card": new_card, "lab_cards_total": len(lab_cards)}
 
 
 class LintBody(BaseModel):
@@ -578,10 +650,7 @@ def api_save_overlay_version(vid: int, body: SaveVersionBody):
         if not proj:
             conn.rollback()
             raise HTTPException(404, "未找到视频工程")
-        cur_rev = _get_project_rev(conn, vid)
-        if body.expected_rev is not None and int(body.expected_rev) != cur_rev:
-            conn.rollback()
-            raise HTTPException(409, f"并发冲突：工程当前修订号为 r{cur_rev}，无法基于过期修订号 r{body.expected_rev} 保存正式版本")
+        _require_project_rev(conn, vid, body.expected_rev)
         doc_str = json.dumps(body.doc, ensure_ascii=False)
         checksum = sha256_text(doc_str)
         lint_res = lint_overlay_doc(body.doc, duration_sec=(proj["duration_ms"] or 0) / 1000.0)
@@ -615,11 +684,7 @@ def api_restore_overlay_version(vid: int, ver_id: int, body: Optional[RestoreVer
         if not ver:
             conn.rollback()
             raise HTTPException(404, "未找到指定版本")
-        cur_rev = _get_project_rev(conn, vid)
-        exp_rev = body.expected_rev if body is not None else None
-        if exp_rev is not None and int(exp_rev) != cur_rev:
-            conn.rollback()
-            raise HTTPException(409, f"并发冲突：工程当前修订号为 r{cur_rev}，无法基于过期修订号 r{exp_rev} 恢复历史版本")
+        _require_project_rev(conn, vid, body.expected_rev if body else None)
         doc = json.loads(ver["overlay_json"])
         lint_res = lint_overlay_doc(doc)
         conn.execute(

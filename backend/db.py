@@ -974,6 +974,13 @@ def init_db() -> dict:
     conn = get_conn()
     conn.executescript(SCHEMA_SQL)
 
+    video_columns = {row["name"] for row in conn.execute("PRAGMA table_info(video_projects)")}
+    if "original_version_id" not in video_columns:
+        conn.execute(
+            "ALTER TABLE video_projects ADD COLUMN original_version_id INTEGER "
+            "REFERENCES studio_original_versions(id) ON DELETE RESTRICT"
+        )
+
     # 幂等迁移：为老库 transcripts / comments 表追加新字段
     tr_cols = {r["name"] for r in conn.execute("PRAGMA table_info(transcripts)").fetchall()}
     if "heatmap_json" not in tr_cols:

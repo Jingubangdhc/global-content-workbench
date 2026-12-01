@@ -7,7 +7,6 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Languages,
   Loader2,
   Maximize2,
   Minimize2,

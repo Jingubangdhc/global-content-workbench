@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Copy,
   ExternalLink,
   Globe,
   KeyRound,
