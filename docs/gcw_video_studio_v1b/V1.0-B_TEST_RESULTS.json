@@ -1,0 +1,54 @@
+{
+  "version": "v0.3.0-rc (GCW-VIDEO-STUDIO-V1.0-B)",
+  "tested_at": "2026-12-01T07:20:55.487Z",
+  "tests": {
+    "b01_two_independent_projects_no_cross_talk": {
+      "pass": true,
+      "actual": {
+        "aKind": "stat-proof",
+        "bKind": "quote-lockup",
+        "aTopicId": 25
+      }
+    },
+    "b02_three_versions_restore_and_optimistic_lock": {
+      "pass": true,
+      "actual": {
+        "versionCount": 3,
+        "restoredStart": 0.5,
+        "stalePatchStatus": 409
+      }
+    },
+    "b03_rename_duplicate_delete": {
+      "pass": true
+    },
+    "b04_reserved_engine_contracts": {
+      "pass": true,
+      "actual": {
+        "ok": true,
+        "active_engine": "overlay_studio_v1_4_0",
+        "reserved_engines": [
+          {
+            "engine_id": "chatcut",
+            "status": "reserved",
+            "capabilities": [
+              "timeline_handoff",
+              "project_sync"
+            ]
+          },
+          {
+            "engine_id": "ai_director",
+            "status": "reserved",
+            "capabilities": [
+              "storyboard_plan",
+              "cue_suggestion"
+            ]
+          }
+        ]
+      }
+    },
+    "b05_gcw_core_regression": {
+      "pass": true
+    }
+  },
+  "all_pass": true
+}

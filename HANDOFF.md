@@ -29,6 +29,6 @@
 - 付费云端 API（需用户主动授权）生成原创文案的风格满意度需用户亲测。
 
 ## 4. 版本与测试证据
-- 本地候选版本：`v0.2.6-rc`（上一恢复点：`v0.2.5-rc`）
-- 本轮 GCW-VIDEO-STUDIO-V1.0-A-FIX 验收证据：`docs/gcw_video_studio_v1a_fix/V1.0-A-FIX_REPORT.md`、`V1.0-A-FIX_TEST_RESULTS.json`、`verify_v10a_fix_e2e.js`（FIX-01~FIX-06 全绿通过，等待 ChatGPT 独立验收后方可进入 V1.0-B）。
+- 本地候选版本：`v0.3.0-rc`（上一恢复点：`v0.2.6-rc`）
+- 本轮 GCW-VIDEO-STUDIO-V1.0-B 验收证据：`docs/gcw_video_studio_v1b/V1.0-B_REPORT.md`、`V1.0-B_TEST_RESULTS.json`、`run_v10b_e2e.js`（双工程隔离、3 版本恢复 v1、乐观锁 409、重命名/复制/删除、预留引擎契约与 GCW 回归全绿，等待独立验收）。
 - 远程审查分支最终 Commit SHA 见本轮交付卡与 `git rev-parse origin/review/gcw-uat-r4`。

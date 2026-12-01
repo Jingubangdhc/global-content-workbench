@@ -45,6 +45,111 @@ def _audit(conn, event_type: str, entity_type: str, entity_id: str, status: str,
     )
 
 
+@router.get("/engine-contracts")
+def api_video_engine_contracts():
+    """B06: 预留后续 ChatCut 与 AI Director 引擎接口边界声明（本阶段仅保留契约，不开发实际功能）。"""
+    return {
+        "ok": True,
+        "active_engine": "overlay_studio_v1_4_0",
+        "reserved_engines": [
+            {"engine_id": "chatcut", "status": "reserved", "capabilities": ["timeline_handoff", "project_sync"]},
+            {"engine_id": "ai_director", "status": "reserved", "capabilities": ["storyboard_plan", "cue_suggestion"]},
+        ],
+    }
+
+
+class PatchVideoProjectBody(BaseModel):
+    title: Optional[str] = None
+    draft_overlay_json: Optional[str] = None
+    expected_updated_at: Optional[str] = None
+    topic_id: Optional[int] = None
+
+
+@router.patch("/projects/{vid}")
+def api_patch_video_project(vid: int, body: PatchVideoProjectBody):
+    """B03/B04: 重命名工程、更新关联选题或自动保存草稿（带乐观锁防异步覆盖）。"""
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
+        if not row:
+            raise HTTPException(404, "未找到视频工程")
+        if body.expected_updated_at and row["updated_at"] != body.expected_updated_at:
+            raise HTTPException(409, "工程已被更新，拒绝旧请求覆盖最新草稿")
+        new_title = body.title.strip()[:120] if body.title is not None and body.title.strip() else row["title"]
+        new_draft = body.draft_overlay_json if body.draft_overlay_json is not None else row["draft_overlay_json"]
+        new_topic = body.topic_id if body.topic_id is not None else row["topic_id"]
+        conn.execute(
+            """UPDATE video_projects
+               SET title = ?, draft_overlay_json = ?, topic_id = ?, updated_at = datetime('now')
+               WHERE id = ?""",
+            (new_title, new_draft, new_topic, vid),
+        )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
+        return {"ok": True, "project": dict(updated)}
+    finally:
+        conn.close()
+
+
+@router.post("/projects/{vid}/duplicate")
+def api_duplicate_video_project(vid: int):
+    """B03: 复制视频工程及当前草稿。"""
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
+        if not row:
+            raise HTTPException(404, "未找到源视频工程")
+        cur = conn.execute(
+            """INSERT INTO video_projects(
+                   project_id, topic_id, content_id, transcript_id, title,
+                   aspect_ratio, fps, duration_ms, theme, reference_video_path,
+                   srt_text, srt_json, draft_overlay_json, lint_summary_json, status
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')""",
+            (
+                row["project_id"],
+                row["topic_id"],
+                row["content_id"],
+                row["transcript_id"],
+                f"{row['title']}（副本）"[:120],
+                row["aspect_ratio"],
+                row["fps"],
+                row["duration_ms"],
+                row["theme"],
+                row["reference_video_path"],
+                row["srt_text"],
+                row["srt_json"],
+                row["draft_overlay_json"],
+                row["lint_summary_json"],
+            ),
+        )
+        new_id = cur.lastrowid
+        conn.commit()
+        created = conn.execute("SELECT * FROM video_projects WHERE id = ?", (new_id,)).fetchone()
+        return {"ok": True, "project": dict(created)}
+    finally:
+        conn.close()
+
+
+@router.delete("/projects/{vid}")
+def api_delete_video_project(vid: int):
+    """B03: 删除视频工程及其版本历史。"""
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id FROM video_projects WHERE id = ?", (vid,)).fetchone()
+        if not row:
+            raise HTTPException(404, "未找到视频工程")
+        for tbl in ("overlay_versions", "video_versions"):
+            try:
+                conn.execute(f"DELETE FROM {tbl} WHERE video_project_id = ?", (vid,))
+            except Exception:
+                pass
+        conn.execute("DELETE FROM video_projects WHERE id = ?", (vid,))
+        conn.commit()
+        return {"ok": True, "deleted_id": vid}
+    finally:
+        conn.close()
+
+
 @router.get("/capabilities")
 def api_video_capabilities():
     """返回独立 Overlay Studio 引擎健康状态、25 张动效卡完整原生控件目录、15 个默认音效授权清单。"""

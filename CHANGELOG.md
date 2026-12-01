@@ -1,5 +1,8 @@
 # Global Content Workbench · 变更日志 (CHANGELOG.md)
 
+## [v0.3.0-rc] - 2026-12-01（GCW-VIDEO-STUDIO-V1.0-B）
+- **统一视频工程接管（B01—B06）**：`backend/routers/video_studio.py` 与 `frontend/src/api.ts` 新增工程重命名与乐观锁草稿保存（`PATCH /api/video/projects/{vid}`，409 防覆盖）、工程复制（`POST /duplicate`）、级联删除（`DELETE`）及后续引擎预留边界（`GET /engine-contracts`）；全量 5 组验收全绿。
+
 ## [v0.2.6-rc] - 2026-12-01（GCW-VIDEO-STUDIO-V1.0-A-FIX）
 - **FIX-03 / FIX-04**：`desktop/overlay_service.js` 新增 `probeOverlayIdentity()` 严格校验 Overlay Studio 真实页面身份（拒绝把其他 200 服务误判为 Overlay Studio，且不误杀外部进程）；超时与中止启动时自动 `proc.kill()` + `taskkill /T /F` 清理进程并校验存活状态。
 - **FIX-01 / FIX-02 / FIX-05 / FIX-06**：完成真实 Electron 内嵌编辑器操作、同步存档与重开闭环、冷启动自动拉起与退出零残留全量验收（`all_pass: true`）。

@@ -271,6 +271,12 @@ export const api = {
     req(`/api/video/projects/${vid}/lint`, { method: 'POST', body: JSON.stringify({ doc }) }),
   saveVideoVersion: (vid: number, doc: any, note = '手动保存版本') =>
     req(`/api/video/projects/${vid}/versions`, { method: 'PUT', body: JSON.stringify({ doc, note }) }),
+  patchVideoProject: (vid: number, body: { title?: string; draft_overlay_json?: string; expected_updated_at?: string; topic_id?: number }) =>
+    req(`/api/video/projects/${vid}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  duplicateVideoProject: (vid: number) =>
+    req(`/api/video/projects/${vid}/duplicate`, { method: 'POST' }),
+  deleteVideoProject: (vid: number) =>
+    req(`/api/video/projects/${vid}`, { method: 'DELETE' }),
   restoreVideoVersion: (vid: number, verId: number) =>
     req(`/api/video/projects/${vid}/versions/${verId}/restore`, { method: 'POST' }),
   createVideoFeedback: (vid: number, body: any = {}) =>

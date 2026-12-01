@@ -1,6 +1,6 @@
 # Global Content Workbench · 项目当前状态 (PROJECT_STATUS.md)
 
-- **当前本机候选版本**：`v0.2.6-rc`（`GCW-VIDEO-STUDIO-V1.0-A-FIX`：Overlay Studio 引擎身份校验、异常进程管理与 FIX-01~06 第一阶段全量闭环验收通过）
+- **当前本机候选版本**：`v0.3.0-rc`（`GCW-VIDEO-STUDIO-V1.0-B`：统一视频工程接管 B01—B06 全量验收通过）
 - **开发分支**：`feat/koubo-p2-chatcut-antigravity`
 - **GitHub 独立审查分支**：`review/gcw-uat-r4`（不触碰 `main`，待 ChatGPT 独立审查与用户最终验收）
 - **当前状态**：等待独立审查与最终验收（未标记正式稳定版，未打包 EXE）
