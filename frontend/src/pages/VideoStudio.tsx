@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clapperboard,
+  Copy,
+  Edit3,
   ExternalLink,
   FileText,
   FolderOutput,
@@ -13,6 +15,7 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import { api } from '../api';
@@ -58,6 +61,12 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
 
   const [busy, setBusy] = useState('');
   const [toast, setToast] = useState('');
+  const [dirty, setDirty] = useState(false);
+
+  const openReqSeqRef = useRef(0);
+  const activeProjRef = useRef<any>(null);
+  activeProjRef.current = activeProj;
+  const lastSavedJsonRef = useRef<string>('');
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -92,41 +101,108 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
     }
   };
 
-  const openProject = async (vid: number) => {
+  /** FIX-B01: 将指定 OverlayDoc 绑定 gcwProjectId 后推入原版 Overlay Studio 编辑台并刷新 */
+  const pushDocToNativeEngine = (docObj: any, projectName?: string, targetVid?: number) => {
+    const vid = targetVid ?? activeProjRef.current?.id;
+    const baseDoc = docObj && typeof docObj === 'object' ? docObj : { cards: [] };
+    const payload = {
+      gcwProjectId: vid,
+      overlay: {
+        version: 1,
+        projectName: projectName || activeProjRef.current?.title || '工作台工程',
+        cards: Array.isArray(baseDoc.cards) ? baseDoc.cards : Array.isArray(baseDoc.cues) ? baseDoc.cues : [],
+        ...baseDoc,
+      },
+    };
+    const serialized = JSON.stringify(payload.overlay);
+    lastSavedJsonRef.current = serialized;
+    setDirty(false);
+    localStorage.setItem(OVERLAY_AUTOSAVE_KEY, JSON.stringify(payload));
+    setIframeNonce((n) => n + 1);
+  };
+
+  /** FIX-B01: 从同源原版编辑台读取当前最新工程 JSON 并校验归属工程 ID */
+  const readDocFromNativeEngine = (expectVid?: number): any | null => {
+    try {
+      const raw = localStorage.getItem(OVERLAY_AUTOSAVE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (expectVid && parsed?.gcwProjectId && Number(parsed.gcwProjectId) !== Number(expectVid)) {
+        return null;
+      }
+      const doc = parsed?.overlay || parsed;
+      if (doc && (Array.isArray(doc.cards) || Array.isArray(doc.cues))) {
+        return doc;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  const flushDraftIfDirty = async (proj: any) => {
+    if (!proj?.id) return;
+    const nativeDoc = readDocFromNativeEngine(proj.id);
+    if (!nativeDoc) return;
+    const curStr = JSON.stringify(nativeDoc);
+    if (curStr === lastSavedJsonRef.current) return;
+    try {
+      const res = await api.patchVideoProject(proj.id, {
+        draft_overlay_json: curStr,
+        expected_rev: proj.rev,
+      });
+      if (res?.rev && activeProjRef.current?.id === proj.id) {
+        setActiveProj((prev: any) => (prev ? { ...prev, rev: res.rev } : prev));
+      }
+      lastSavedJsonRef.current = curStr;
+      setDirty(false);
+    } catch {
+      // 并发冲突或网络异常时保留本地未保存状态提示
+    }
+  };
+
+  const openProject = async (vid: number, skipFlush = false) => {
+    const seq = ++openReqSeqRef.current;
+    if (!skipFlush && activeProjRef.current && activeProjRef.current.id !== vid) {
+      await flushDraftIfDirty(activeProjRef.current);
+    }
     const data = await api.getVideoProject(vid);
+    if (seq !== openReqSeqRef.current) return;
     setActiveProj(data.project);
     setVersions(data.versions || []);
     setLintRes(data.project.lint_summary_json ? JSON.parse(data.project.lint_summary_json) : null);
+
+    // FIX-B01: 打开工程时自动加载草稿或清空上一工程残留
+    let targetDoc: any = { cards: [] };
+    if (data.project.draft_overlay_json) {
+      try {
+        targetDoc = JSON.parse(data.project.draft_overlay_json);
+      } catch {
+        targetDoc = { cards: [] };
+      }
+    }
+    pushDocToNativeEngine(targetDoc, data.project.title, data.project.id);
   };
 
   useEffect(() => {
     loadAll();
   }, [projectId]);
 
-  /** 将指定 OverlayDoc 通过同源 localStorage 协议推入原版 Overlay Studio 编辑台并刷新 */
-  const pushDocToNativeEngine = (docObj: any, projectName?: string) => {
-    const payload = {
-      overlay: {
-        version: 1,
-        projectName: projectName || activeProj?.title || '工作台工程',
-        ...docObj,
-      },
-    };
-    localStorage.setItem(OVERLAY_AUTOSAVE_KEY, JSON.stringify(payload));
-    setIframeNonce((n) => n + 1);
-  };
-
-  /** 从同源原版编辑台读取当前最新工程 JSON */
-  const readDocFromNativeEngine = (): any | null => {
-    try {
-      const raw = localStorage.getItem(OVERLAY_AUTOSAVE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed?.overlay?.cards ? parsed.overlay : parsed?.cards ? parsed : null;
-    } catch {
-      return null;
-    }
-  };
+  // FIX-B04: 每 10 秒检测编辑器变动并自动保存草稿（带 expected_rev 并发控制）
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      const proj = activeProjRef.current;
+      if (!proj?.id) return;
+      const nativeDoc = readDocFromNativeEngine(proj.id);
+      if (!nativeDoc) return;
+      const curStr = JSON.stringify(nativeDoc);
+      if (curStr !== lastSavedJsonRef.current) {
+        setDirty(true);
+        await flushDraftIfDirty(proj);
+      }
+    }, 10000);
+    return () => clearInterval(timer);
+  }, []);
 
   const createProject = async () => {
     if (!newTitle.trim()) return;
@@ -194,21 +270,64 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
       showToast('请先在左侧选择或新建一个工作台视频工程');
       return;
     }
-    const nativeDoc = readDocFromNativeEngine();
-    if (!nativeDoc || !Array.isArray(nativeDoc.cards)) {
+    const nativeDoc = readDocFromNativeEngine(activeProj.id);
+    const items = nativeDoc?.cards || nativeDoc?.cues;
+    if (!nativeDoc || !Array.isArray(items)) {
       showToast('当前原版编辑台尚未有可保存的动效编排（可先在编辑台载入示例或添加卡片）');
       return;
     }
     setBusy('save');
     try {
-      const r = await api.saveVideoVersion(activeProj.id, nativeDoc, '从原版 Overlay Studio 同步保存');
+      const r = await api.saveVideoVersion(activeProj.id, nativeDoc, '从原版 Overlay Studio 同步保存', activeProj.rev);
       setLintRes(r.lint);
-      await openProject(activeProj.id);
-      showToast(`✅ 已同步原版编辑台状态至工作台版本 v${r.version_no}（${nativeDoc.cards.length} 张卡）`);
+      lastSavedJsonRef.current = JSON.stringify(nativeDoc);
+      setDirty(false);
+      await openProject(activeProj.id, true);
+      showToast(`✅ 已同步原版编辑台状态至工作台版本 v${r.version_no}（${items.length} 张卡）`);
     } catch (e: any) {
       showToast('同步保存失败：' + e.message);
     } finally {
       setBusy('');
+    }
+  };
+
+  const handleRenameProject = async () => {
+    if (!activeProj) return;
+    const nextTitle = window.prompt('输入新的视频工程名称：', activeProj.title);
+    if (!nextTitle || !nextTitle.trim() || nextTitle.trim() === activeProj.title) return;
+    try {
+      await api.patchVideoProject(activeProj.id, { title: nextTitle.trim(), expected_rev: activeProj.rev });
+      await loadAll(activeProj.id);
+      showToast('✅ 工程已重命名');
+    } catch (e: any) {
+      showToast('重命名失败：' + e.message);
+    }
+  };
+
+  const handleDuplicateProject = async () => {
+    if (!activeProj) return;
+    try {
+      await flushDraftIfDirty(activeProj);
+      const r = await api.duplicateVideoProject(activeProj.id);
+      if (r?.project?.id) {
+        await loadAll(r.project.id);
+        showToast(`✅ 已复制工程「${r.project.title}」`);
+      }
+    } catch (e: any) {
+      showToast('复制失败：' + e.message);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!activeProj) return;
+    if (!window.confirm(`确认删除视频工程「${activeProj.title}」及其全部历史版本？此操作不可恢复。`)) return;
+    try {
+      await api.deleteVideoProject(activeProj.id);
+      setActiveProj(null);
+      await loadAll();
+      showToast('✅ 工程已删除');
+    } catch (e: any) {
+      showToast('删除失败：' + e.message);
     }
   };
 
@@ -312,6 +431,31 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
           >
             <Plus className="w-3.5 h-3.5" /> 新建
           </button>
+          <button
+            onClick={handleRenameProject}
+            disabled={!activeProj}
+            title="重命名当前工程"
+            className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40"
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={handleDuplicateProject}
+            disabled={!activeProj}
+            title="复制当前工程"
+            className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40"
+          >
+            <Copy className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={handleDeleteProject}
+            disabled={!activeProj}
+            title="删除当前工程（需确认）"
+            className="p-1 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 disabled:opacity-40"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+          {dirty && <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 gcw-text-meta">未保存</span>}
           <span
             className={`px-2 py-0.5 rounded gcw-text-meta border flex items-center gap-1 ${
               engine?.reachable

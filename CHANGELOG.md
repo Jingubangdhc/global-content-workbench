@@ -1,5 +1,10 @@
 # Global Content Workbench · 变更日志 (CHANGELOG.md)
 
+## [v0.3.1-rc] - 2026-12-01（GCW-VIDEO-STUDIO-V1.0-B-FIX）
+- **FIX-B01 / FIX-B04**：`VideoStudio.tsx` 实现 `openProject()` 自动载入草稿/清空空工程、`gcwProjectId` 绑定防串用、`openReqSeqRef` 异步隔离、切换前自动保存、未保存提示及重命名/复制/删除确认。
+- **FIX-B02 / FIX-B03**：合并 `video_studio.py` 与 `api.ts` 重复 `PATCH`/`DELETE` 路由；使用真实表名 `video_render_versions`；引入 `BEGIN IMMEDIATE` + `expected_rev` 原子并发控制。
+- **FIX-B06**：将 7 条永久工程验收与测试红线写入 `AGENTS.md`。
+
 ## [v0.3.0-rc] - 2026-12-01（GCW-VIDEO-STUDIO-V1.0-B）
 - **统一视频工程接管（B01—B06）**：`backend/routers/video_studio.py` 与 `frontend/src/api.ts` 新增工程重命名与乐观锁草稿保存（`PATCH /api/video/projects/{vid}`，409 防覆盖）、工程复制（`POST /duplicate`）、级联删除（`DELETE`）及后续引擎预留边界（`GET /engine-contracts`）；全量 5 组验收全绿。
 

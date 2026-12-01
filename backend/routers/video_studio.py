@@ -60,33 +60,86 @@ def api_video_engine_contracts():
 
 class PatchVideoProjectBody(BaseModel):
     title: Optional[str] = None
+    aspect_ratio: Optional[str] = None
+    fps: Optional[float] = None
+    theme: Optional[str] = None
     draft_overlay_json: Optional[str] = None
-    expected_updated_at: Optional[str] = None
+    expected_rev: Optional[int] = None
     topic_id: Optional[int] = None
+
+
+def _get_project_rev(conn, vid: int) -> int:
+    """获取或初始化工程的原子修订号（存储在 app_settings 中，避免破坏现有表结构）。"""
+    row = conn.execute("SELECT value FROM app_settings WHERE key=?", (f"video_proj_rev_{vid}",)).fetchone()
+    return int(row["value"]) if row and str(row["value"]).isdigit() else 1
+
+
+def _bump_project_rev(conn, vid: int) -> int:
+    next_rev = _get_project_rev(conn, vid) + 1
+    conn.execute(
+        "INSERT INTO app_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (f"video_proj_rev_{vid}", str(next_rev)),
+    )
+    return next_rev
 
 
 @router.patch("/projects/{vid}")
 def api_patch_video_project(vid: int, body: PatchVideoProjectBody):
-    """B03/B04: 重命名工程、更新关联选题或自动保存草稿（带乐观锁防异步覆盖）。"""
+    """FIX-B02/B03: 唯一工程 PATCH 接口（合并重复路由），使用 BEGIN IMMEDIATE + expected_rev 原子并发控制。"""
     conn = get_conn()
     try:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
         if not row:
+            conn.rollback()
             raise HTTPException(404, "未找到视频工程")
-        if body.expected_updated_at and row["updated_at"] != body.expected_updated_at:
-            raise HTTPException(409, "工程已被更新，拒绝旧请求覆盖最新草稿")
-        new_title = body.title.strip()[:120] if body.title is not None and body.title.strip() else row["title"]
-        new_draft = body.draft_overlay_json if body.draft_overlay_json is not None else row["draft_overlay_json"]
-        new_topic = body.topic_id if body.topic_id is not None else row["topic_id"]
-        conn.execute(
-            """UPDATE video_projects
-               SET title = ?, draft_overlay_json = ?, topic_id = ?, updated_at = datetime('now')
-               WHERE id = ?""",
-            (new_title, new_draft, new_topic, vid),
-        )
+        cur_rev = _get_project_rev(conn, vid)
+        if body.expected_rev is not None and int(body.expected_rev) != cur_rev:
+            conn.rollback()
+            raise HTTPException(409, f"并发冲突：工程当前修订号为 r{cur_rev}，你的请求基于过期修订号 r{body.expected_rev}，拒绝静默覆盖")
+
+        fields = []
+        vals: list[Any] = []
+        if body.title is not None and body.title.strip():
+            fields.append("title = ?")
+            vals.append(body.title.strip()[:120])
+        if body.aspect_ratio is not None:
+            if body.aspect_ratio not in ("16:9", "9:16", "4:3"):
+                conn.rollback()
+                raise HTTPException(400, "aspect_ratio 仅支持 16:9 / 9:16 / 4:3")
+            fields.append("aspect_ratio = ?")
+            vals.append(body.aspect_ratio)
+        if body.fps is not None:
+            fields.append("fps = ?")
+            vals.append(body.fps)
+        if body.theme is not None:
+            fields.append("theme = ?")
+            vals.append(body.theme)
+        if body.draft_overlay_json is not None:
+            fields.append("draft_overlay_json = ?")
+            vals.append(body.draft_overlay_json)
+        if body.topic_id is not None:
+            fields.append("topic_id = ?")
+            vals.append(body.topic_id)
+
+        new_rev = cur_rev
+        if fields:
+            fields.append("updated_at = CURRENT_TIMESTAMP")
+            vals.append(vid)
+            conn.execute(f"UPDATE video_projects SET {', '.join(fields)} WHERE id = ?", vals)
+            new_rev = _bump_project_rev(conn, vid)
         conn.commit()
-        updated = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
-        return {"ok": True, "project": dict(updated)}
+        updated = dict(conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone())
+        updated["rev"] = new_rev
+        return {"ok": True, "project": updated, "rev": new_rev}
+    except HTTPException:
+        raise
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise HTTPException(500, f"更新工程失败：{e}")
     finally:
         conn.close()
 
@@ -132,20 +185,28 @@ def api_duplicate_video_project(vid: int):
 
 @router.delete("/projects/{vid}")
 def api_delete_video_project(vid: int):
-    """B03: 删除视频工程及其版本历史。"""
+    """FIX-B02: 唯一工程 DELETE 接口，使用真实表名 video_render_versions 与 render_jobs 原子级联清理，绝不吞异常且不误删共享素材。"""
     conn = get_conn()
     try:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT id FROM video_projects WHERE id = ?", (vid,)).fetchone()
         if not row:
+            conn.rollback()
             raise HTTPException(404, "未找到视频工程")
-        for tbl in ("overlay_versions", "video_versions"):
-            try:
-                conn.execute(f"DELETE FROM {tbl} WHERE video_project_id = ?", (vid,))
-            except Exception:
-                pass
+        conn.execute("DELETE FROM video_render_versions WHERE video_project_id = ?", (vid,))
+        conn.execute("DELETE FROM render_jobs WHERE video_project_id = ?", (vid,))
+        conn.execute("DELETE FROM app_settings WHERE key = ?", (f"video_proj_rev_{vid}",))
         conn.execute("DELETE FROM video_projects WHERE id = ?", (vid,))
         conn.commit()
         return {"ok": True, "deleted_id": vid}
+    except HTTPException:
+        raise
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise HTTPException(500, f"删除视频工程失败：{e}")
     finally:
         conn.close()
 
@@ -253,62 +314,10 @@ def api_get_video_project(vid: int):
         raise HTTPException(404, "未找到视频工程")
     versions = [dict(r) for r in conn.execute("SELECT id, version_no, schema_version, source_type, checksum, note, created_at FROM video_render_versions WHERE video_project_id = ? ORDER BY version_no DESC", (vid,)).fetchall()]
     jobs = [dict(r) for r in conn.execute("SELECT * FROM render_jobs WHERE video_project_id = ? ORDER BY id DESC LIMIT 20", (vid,)).fetchall()]
+    proj_dict = dict(proj)
+    proj_dict["rev"] = _get_project_rev(conn, vid)
     conn.close()
-    return {"project": dict(proj), "versions": versions, "render_jobs": jobs}
-
-
-class VideoProjectPatch(BaseModel):
-    title: Optional[str] = None
-    aspect_ratio: Optional[str] = None
-    fps: Optional[float] = None
-    theme: Optional[str] = None
-    draft_overlay_json: Optional[str] = None
-
-
-@router.patch("/projects/{vid}")
-def api_patch_video_project(vid: int, body: VideoProjectPatch):
-    conn = get_conn()
-    proj = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
-    if not proj:
-        conn.close()
-        raise HTTPException(404, "未找到视频工程")
-    fields = []
-    vals: list[Any] = []
-    if body.title is not None:
-        fields.append("title = ?")
-        vals.append(body.title.strip())
-    if body.aspect_ratio is not None:
-        if body.aspect_ratio not in ("16:9", "9:16", "4:3"):
-            conn.close()
-            raise HTTPException(400, "aspect_ratio 仅支持 16:9 / 9:16 / 4:3")
-        fields.append("aspect_ratio = ?")
-        vals.append(body.aspect_ratio)
-    if body.fps is not None:
-        fields.append("fps = ?")
-        vals.append(body.fps)
-    if body.theme is not None:
-        fields.append("theme = ?")
-        vals.append(body.theme)
-    if body.draft_overlay_json is not None:
-        fields.append("draft_overlay_json = ?")
-        vals.append(body.draft_overlay_json)
-    if fields:
-        fields.append("updated_at = CURRENT_TIMESTAMP")
-        vals.append(vid)
-        conn.execute(f"UPDATE video_projects SET {', '.join(fields)} WHERE id = ?", vals)
-        conn.commit()
-    row = dict(conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone())
-    conn.close()
-    return row
-
-
-@router.delete("/projects/{vid}")
-def api_delete_video_project(vid: int):
-    conn = get_conn()
-    conn.execute("DELETE FROM video_projects WHERE id = ?", (vid,))
-    conn.commit()
-    conn.close()
-    return {"ok": True}
+    return {"project": proj_dict, "versions": versions, "render_jobs": jobs}
 
 
 class SrtImportBody(BaseModel):
@@ -552,56 +561,78 @@ class SaveVersionBody(BaseModel):
     doc: dict[str, Any]
     note: str = "手动保存版本"
     source_type: str = "manual_edit"
+    expected_rev: Optional[int] = None
+
+
+class RestoreVersionBody(BaseModel):
+    expected_rev: Optional[int] = None
 
 
 @router.put("/projects/{vid}/versions")
 def api_save_overlay_version(vid: int, body: SaveVersionBody):
-    """A14：保存不可变版本快照（不覆盖旧档，支持随时恢复）。"""
+    """A14 / FIX-B03：保存不可变版本快照（BEGIN IMMEDIATE + expected_rev 原子并发控制）。"""
     conn = get_conn()
-    proj = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
-    if not proj:
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        proj = conn.execute("SELECT * FROM video_projects WHERE id = ?", (vid,)).fetchone()
+        if not proj:
+            conn.rollback()
+            raise HTTPException(404, "未找到视频工程")
+        cur_rev = _get_project_rev(conn, vid)
+        if body.expected_rev is not None and int(body.expected_rev) != cur_rev:
+            conn.rollback()
+            raise HTTPException(409, f"并发冲突：工程当前修订号为 r{cur_rev}，无法基于过期修订号 r{body.expected_rev} 保存正式版本")
+        doc_str = json.dumps(body.doc, ensure_ascii=False)
+        checksum = sha256_text(doc_str)
+        lint_res = lint_overlay_doc(body.doc, duration_sec=(proj["duration_ms"] or 0) / 1000.0)
+        max_v = conn.execute("SELECT COALESCE(MAX(version_no), 0) FROM video_render_versions WHERE video_project_id = ?", (vid,)).fetchone()[0]
+        cur = conn.execute(
+            """INSERT INTO video_render_versions(video_project_id, version_no, source_type, overlay_json, checksum, note)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (vid, max_v + 1, body.source_type, doc_str, checksum, body.note),
+        )
+        ver_id = cur.lastrowid
+        conn.execute(
+            """UPDATE video_projects
+               SET draft_overlay_json = ?, current_version_id = ?, lint_summary_json = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE id = ?""",
+            (doc_str, ver_id, json.dumps(lint_res, ensure_ascii=False), vid),
+        )
+        new_rev = _bump_project_rev(conn, vid)
+        conn.commit()
+        return {"ok": True, "version_id": ver_id, "version_no": max_v + 1, "checksum": checksum, "lint": lint_res, "rev": new_rev}
+    finally:
         conn.close()
-        raise HTTPException(404, "未找到视频工程")
-    doc_str = json.dumps(body.doc, ensure_ascii=False)
-    checksum = sha256_text(doc_str)
-    lint_res = lint_overlay_doc(body.doc, duration_sec=(proj["duration_ms"] or 0) / 1000.0)
-    max_v = conn.execute("SELECT COALESCE(MAX(version_no), 0) FROM video_render_versions WHERE video_project_id = ?", (vid,)).fetchone()[0]
-    cur = conn.execute(
-        """INSERT INTO video_render_versions(video_project_id, version_no, source_type, overlay_json, checksum, note)
-           VALUES (?, ?, ?, ?, ?, ?)""",
-        (vid, max_v + 1, body.source_type, doc_str, checksum, body.note),
-    )
-    ver_id = cur.lastrowid
-    conn.execute(
-        """UPDATE video_projects
-           SET draft_overlay_json = ?, current_version_id = ?, lint_summary_json = ?, updated_at = CURRENT_TIMESTAMP
-           WHERE id = ?""",
-        (doc_str, ver_id, json.dumps(lint_res, ensure_ascii=False), vid),
-    )
-    conn.commit()
-    conn.close()
-    return {"ok": True, "version_id": ver_id, "version_no": max_v + 1, "checksum": checksum, "lint": lint_res}
 
 
 @router.post("/projects/{vid}/versions/{ver_id}/restore")
-def api_restore_overlay_version(vid: int, ver_id: int):
-    """A14：恢复到指定历史不可变版本。"""
+def api_restore_overlay_version(vid: int, ver_id: int, body: Optional[RestoreVersionBody] = None):
+    """A14 / FIX-B03：恢复到指定历史不可变版本（BEGIN IMMEDIATE + expected_rev 原子并发控制）。"""
     conn = get_conn()
-    ver = conn.execute("SELECT * FROM video_render_versions WHERE id = ? AND video_project_id = ?", (ver_id, vid)).fetchone()
-    if not ver:
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        ver = conn.execute("SELECT * FROM video_render_versions WHERE id = ? AND video_project_id = ?", (ver_id, vid)).fetchone()
+        if not ver:
+            conn.rollback()
+            raise HTTPException(404, "未找到指定版本")
+        cur_rev = _get_project_rev(conn, vid)
+        exp_rev = body.expected_rev if body is not None else None
+        if exp_rev is not None and int(exp_rev) != cur_rev:
+            conn.rollback()
+            raise HTTPException(409, f"并发冲突：工程当前修订号为 r{cur_rev}，无法基于过期修订号 r{exp_rev} 恢复历史版本")
+        doc = json.loads(ver["overlay_json"])
+        lint_res = lint_overlay_doc(doc)
+        conn.execute(
+            """UPDATE video_projects
+               SET draft_overlay_json = ?, current_version_id = ?, lint_summary_json = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE id = ?""",
+            (ver["overlay_json"], ver_id, json.dumps(lint_res, ensure_ascii=False), vid),
+        )
+        new_rev = _bump_project_rev(conn, vid)
+        conn.commit()
+        return {"ok": True, "restored_version_no": ver["version_no"], "doc": doc, "lint": lint_res, "rev": new_rev}
+    finally:
         conn.close()
-        raise HTTPException(404, "未找到指定版本")
-    doc = json.loads(ver["overlay_json"])
-    lint_res = lint_overlay_doc(doc)
-    conn.execute(
-        """UPDATE video_projects
-           SET draft_overlay_json = ?, current_version_id = ?, lint_summary_json = ?, updated_at = CURRENT_TIMESTAMP
-           WHERE id = ?""",
-        (ver["overlay_json"], ver_id, json.dumps(lint_res, ensure_ascii=False), vid),
-    )
-    conn.commit()
-    conn.close()
-    return {"ok": True, "restored_version_no": ver["version_no"], "doc": doc, "lint": lint_res}
 
 
 class FeedbackBody(BaseModel):

@@ -1,0 +1,29 @@
+{
+  "version": "v0.3.1-rc (GCW-VIDEO-STUDIO-V1.0-B-FIX)",
+  "tested_at": "2026-12-01T07:29:06.138Z",
+  "tests": {
+    "fix_b03_concurrent_save_one_wins_one_409": {
+      "pass": true,
+      "actual": {
+        "statuses": [
+          200,
+          409
+        ]
+      }
+    },
+    "fix_b01_b02_b04_isolation_and_restore": {
+      "pass": true,
+      "actual": {
+        "restoredStart": 0.5,
+        "rev": 5
+      }
+    },
+    "fix_b02_duplicate_and_clean_delete": {
+      "pass": true
+    },
+    "fix_b05_gcw_regression": {
+      "pass": true
+    }
+  },
+  "all_pass": true
+}

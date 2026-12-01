@@ -253,9 +253,23 @@ export const api = {
   createVideoProject: (body: any) =>
     req('/api/video/projects', { method: 'POST', body: JSON.stringify(body) }),
   getVideoProject: (vid: number) => req(`/api/video/projects/${vid}`),
-  patchVideoProject: (vid: number, body: any) =>
-    req(`/api/video/projects/${vid}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  patchVideoProject: (
+    vid: number,
+    body: {
+      title?: string;
+      aspect_ratio?: string;
+      fps?: number;
+      theme?: string;
+      draft_overlay_json?: string;
+      expected_rev?: number;
+      topic_id?: number;
+    }
+  ) => req(`/api/video/projects/${vid}`, { method: 'PATCH', body: JSON.stringify(body) }),
   delVideoProject: (vid: number) => req(`/api/video/projects/${vid}`, { method: 'DELETE' }),
+  duplicateVideoProject: (vid: number) =>
+    req(`/api/video/projects/${vid}/duplicate`, { method: 'POST' }),
+  deleteVideoProject: (vid: number) =>
+    req(`/api/video/projects/${vid}`, { method: 'DELETE' }),
   importVideoSrt: (vid: number, body: { srt_text?: string; content_id?: number }) =>
     req(`/api/video/projects/${vid}/import-srt`, { method: 'POST', body: JSON.stringify(body) }),
   uploadReferenceVideo: async (vid: number, file: File) => {
@@ -269,16 +283,10 @@ export const api = {
     req(`/api/video/projects/${vid}/compile`, { method: 'POST', body: JSON.stringify({ use_llm }) }),
   lintVideoOverlay: (vid: number, doc?: any) =>
     req(`/api/video/projects/${vid}/lint`, { method: 'POST', body: JSON.stringify({ doc }) }),
-  saveVideoVersion: (vid: number, doc: any, note = '手动保存版本') =>
-    req(`/api/video/projects/${vid}/versions`, { method: 'PUT', body: JSON.stringify({ doc, note }) }),
-  patchVideoProject: (vid: number, body: { title?: string; draft_overlay_json?: string; expected_updated_at?: string; topic_id?: number }) =>
-    req(`/api/video/projects/${vid}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  duplicateVideoProject: (vid: number) =>
-    req(`/api/video/projects/${vid}/duplicate`, { method: 'POST' }),
-  deleteVideoProject: (vid: number) =>
-    req(`/api/video/projects/${vid}`, { method: 'DELETE' }),
-  restoreVideoVersion: (vid: number, verId: number) =>
-    req(`/api/video/projects/${vid}/versions/${verId}/restore`, { method: 'POST' }),
+  saveVideoVersion: (vid: number, doc: any, note = '手动保存版本', expected_rev?: number) =>
+    req(`/api/video/projects/${vid}/versions`, { method: 'PUT', body: JSON.stringify({ doc, note, expected_rev }) }),
+  restoreVideoVersion: (vid: number, verId: number, expected_rev?: number) =>
+    req(`/api/video/projects/${vid}/versions/${verId}/restore`, { method: 'POST', body: JSON.stringify({ expected_rev }) }),
   createVideoFeedback: (vid: number, body: any = {}) =>
     req(`/api/video/projects/${vid}/feedback`, { method: 'POST', body: JSON.stringify(body) }),
   listVideoFeedbackRules: (projectId?: number) =>
