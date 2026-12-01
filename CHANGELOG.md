@@ -1,5 +1,8 @@
 # Global Content Workbench · 变更日志 (CHANGELOG.md)
 
+## [v0.3.2-rc] - 2026-12-01（GCW-VIDEO-STUDIO-V1.0-B-FINAL）
+- **保存安全与重试机制**：`VideoStudio.tsx` 改用独立 `gcw_video_active_project_id` 与 per-project `gcw_video_draft_${vid}` 缓存，保存失败阻断切换并提供「保存失败 · 重试」入口，`handleRestoreVersionToEngine` 传递 `expected_rev`；`ROUTE_DUPS=[]`、`VITE_BUILD_OK`、T01–T12 全绿。
+
 ## [v0.3.1-rc] - 2026-12-01（GCW-VIDEO-STUDIO-V1.0-B-FIX）
 - **FIX-B01 / FIX-B04**：`VideoStudio.tsx` 实现 `openProject()` 自动载入草稿/清空空工程、`gcwProjectId` 绑定防串用、`openReqSeqRef` 异步隔离、切换前自动保存、未保存提示及重命名/复制/删除确认。
 - **FIX-B02 / FIX-B03**：合并 `video_studio.py` 与 `api.ts` 重复 `PATCH`/`DELETE` 路由；使用真实表名 `video_render_versions`；引入 `BEGIN IMMEDIATE` + `expected_rev` 原子并发控制。

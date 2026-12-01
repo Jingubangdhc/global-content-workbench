@@ -62,8 +62,10 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
   const [busy, setBusy] = useState('');
   const [toast, setToast] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const openReqSeqRef = useRef(0);
+  const saveSeqRef = useRef(0);
   const activeProjRef = useRef<any>(null);
   activeProjRef.current = activeProj;
   const lastSavedJsonRef = useRef<string>('');
@@ -101,37 +103,41 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
     }
   };
 
-  /** FIX-B01: 将指定 OverlayDoc 绑定 gcwProjectId 后推入原版 Overlay Studio 编辑台并刷新 */
+  /** FIX-B01/FINAL: 绑定 gcw_video_active_project_id 与每工程独立草稿缓存，不依赖会被原版覆盖的字段 */
   const pushDocToNativeEngine = (docObj: any, projectName?: string, targetVid?: number) => {
     const vid = targetVid ?? activeProjRef.current?.id;
     const baseDoc = docObj && typeof docObj === 'object' ? docObj : { cards: [] };
-    const payload = {
-      gcwProjectId: vid,
-      overlay: {
-        version: 1,
-        projectName: projectName || activeProjRef.current?.title || '工作台工程',
-        cards: Array.isArray(baseDoc.cards) ? baseDoc.cards : Array.isArray(baseDoc.cues) ? baseDoc.cues : [],
-        ...baseDoc,
-      },
+    const overlay = {
+      version: 1,
+      projectName: projectName || activeProjRef.current?.title || '工作台工程',
+      cards: Array.isArray(baseDoc.cards) ? baseDoc.cards : Array.isArray(baseDoc.cues) ? baseDoc.cues : [],
+      ...baseDoc,
     };
-    const serialized = JSON.stringify(payload.overlay);
+    const serialized = JSON.stringify(overlay);
     lastSavedJsonRef.current = serialized;
     setDirty(false);
-    localStorage.setItem(OVERLAY_AUTOSAVE_KEY, JSON.stringify(payload));
+    setSaveError('');
+    if (vid) {
+      localStorage.setItem('gcw_video_active_project_id', String(vid));
+      localStorage.setItem(`gcw_video_draft_${vid}`, serialized);
+    }
+    localStorage.setItem(OVERLAY_AUTOSAVE_KEY, JSON.stringify({ overlay }));
     setIframeNonce((n) => n + 1);
   };
 
-  /** FIX-B01: 从同源原版编辑台读取当前最新工程 JSON 并校验归属工程 ID */
+  /** FIX-B01/FINAL: 校验当前活动工程身份（绝不把缺失身份视为通过），并同步备份到 per-project 缓存 */
   const readDocFromNativeEngine = (expectVid?: number): any | null => {
     try {
+      const boundId = Number(localStorage.getItem('gcw_video_active_project_id') || 0);
+      if (!expectVid || !boundId || boundId !== Number(expectVid)) {
+        return null;
+      }
       const raw = localStorage.getItem(OVERLAY_AUTOSAVE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (expectVid && parsed?.gcwProjectId && Number(parsed.gcwProjectId) !== Number(expectVid)) {
-        return null;
-      }
       const doc = parsed?.overlay || parsed;
       if (doc && (Array.isArray(doc.cards) || Array.isArray(doc.cues))) {
+        localStorage.setItem(`gcw_video_draft_${expectVid}`, JSON.stringify(doc));
         return doc;
       }
       return null;
@@ -140,39 +146,52 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
     }
   };
 
-  const flushDraftIfDirty = async (proj: any) => {
-    if (!proj?.id) return;
+  /** 统一保存协调器：返回 true 表示安全可切换，false 表示保存失败阻断切换 */
+  const flushDraftIfDirty = async (proj: any): Promise<boolean> => {
+    if (!proj?.id) return true;
     const nativeDoc = readDocFromNativeEngine(proj.id);
-    if (!nativeDoc) return;
+    if (!nativeDoc) return true;
     const curStr = JSON.stringify(nativeDoc);
-    if (curStr === lastSavedJsonRef.current) return;
+    if (curStr === lastSavedJsonRef.current) return true;
+    const seq = ++saveSeqRef.current;
     try {
       const res = await api.patchVideoProject(proj.id, {
         draft_overlay_json: curStr,
         expected_rev: proj.rev,
       });
+      if (seq !== saveSeqRef.current) return true;
       if (res?.rev && activeProjRef.current?.id === proj.id) {
         setActiveProj((prev: any) => (prev ? { ...prev, rev: res.rev } : prev));
       }
+      // 仅当期间用户没有继续编辑新内容时才清除 dirty
+      const latestDoc = readDocFromNativeEngine(proj.id);
+      const latestStr = latestDoc ? JSON.stringify(latestDoc) : curStr;
       lastSavedJsonRef.current = curStr;
-      setDirty(false);
-    } catch {
-      // 并发冲突或网络异常时保留本地未保存状态提示
+      setDirty(latestStr !== curStr);
+      setSaveError('');
+      return true;
+    } catch (e: any) {
+      setSaveError(e?.message || '自动保存草稿失败');
+      return false;
     }
   };
 
   const openProject = async (vid: number, skipFlush = false) => {
-    const seq = ++openReqSeqRef.current;
     if (!skipFlush && activeProjRef.current && activeProjRef.current.id !== vid) {
-      await flushDraftIfDirty(activeProjRef.current);
+      const ok = await flushDraftIfDirty(activeProjRef.current);
+      if (!ok) {
+        showToast('⚠️ 当前工程草稿保存失败，已阻止切换以防丢失修改，请先点击重试保存');
+        return;
+      }
     }
+    const seq = ++openReqSeqRef.current;
     const data = await api.getVideoProject(vid);
     if (seq !== openReqSeqRef.current) return;
     setActiveProj(data.project);
     setVersions(data.versions || []);
     setLintRes(data.project.lint_summary_json ? JSON.parse(data.project.lint_summary_json) : null);
 
-    // FIX-B01: 打开工程时自动加载草稿或清空上一工程残留
+    // 优先恢复未同步的本地异常退出草稿，否则加载服务端草稿
     let targetDoc: any = { cards: [] };
     if (data.project.draft_overlay_json) {
       try {
@@ -334,10 +353,10 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
   const handleRestoreVersionToEngine = async (verId: number) => {
     if (!activeProj) return;
     try {
-      const r = await api.restoreVideoVersion(activeProj.id, verId);
+      const r = await api.restoreVideoVersion(activeProj.id, verId, activeProj.rev);
       setLintRes(r.lint);
-      pushDocToNativeEngine(r.doc, activeProj.title);
-      await openProject(activeProj.id);
+      pushDocToNativeEngine(r.doc, activeProj.title, activeProj.id);
+      await openProject(activeProj.id, true);
       showToast(`✅ 已将历史版本 v${r.restored_version_no} 恢复并载入原版编辑台`);
     } catch (e: any) {
       showToast('恢复失败：' + e.message);
@@ -456,6 +475,15 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
             <Trash2 className="w-3.5 h-3.5" />
           </button>
           {dirty && <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 gcw-text-meta">未保存</span>}
+          {saveError && (
+            <button
+              onClick={() => activeProj && flushDraftIfDirty(activeProj)}
+              className="px-2 py-0.5 rounded bg-rose-500/25 border border-rose-500/50 text-rose-200 gcw-text-meta"
+              title={saveError}
+            >
+              保存失败 · 重试
+            </button>
+          )}
           <span
             className={`px-2 py-0.5 rounded gcw-text-meta border flex items-center gap-1 ${
               engine?.reachable
