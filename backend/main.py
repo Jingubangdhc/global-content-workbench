@@ -31,6 +31,7 @@ from backend.db import get_conn, init_db, normalize_url
 from backend.exporters.export import build_docx_bytes, build_markdown, build_sop_excel_bytes
 from backend.extractors.analysis import fetch_youtube_heatmap_highlights, run_anchored_breakdown
 from backend.routers.video_studio import router as video_studio_router
+from backend.routers.video_production import router as video_production_router
 from backend.routers.publish_hub import router as publish_hub_router
 from backend.routers.motion_registry import router as motion_registry_router
 from backend.routers.style_dna import router as style_dna_router
@@ -61,6 +62,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(video_studio_router)
+app.include_router(video_production_router)
 app.include_router(publish_hub_router)
 app.include_router(motion_registry_router)
 app.include_router(style_dna_router)

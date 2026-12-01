@@ -1,0 +1,731 @@
+{
+  "schema_version": "gcw.video.production/1.0",
+  "plan_id": "plan_poc03_68aa67a1",
+  "title": "外国人来中国看病前，需要准备哪些资料？",
+  "topic_summary": "跨国来华就医行前三大核心资料科普指南（POC-03 正式工程化导入版）",
+  "original_version_id": null,
+  "script_text": "外国人来中国看病前，需要准备哪些资料？如果你计划到中国就医，出发前可以先准备三个方面的资料。 第一，身份证明和联系方式； 第二，以往的病历、检查报告及用药记录； 第三，与目标医院确认预约方式、所需翻译资料和就诊安排。 不同医院的要求可能有所不同，出发前应提前核实。",
+  "style_profile": {
+    "style_id": "clinical-editorial-blue",
+    "name": "临床编辑商业科普风",
+    "atlas_refs": [
+      "2-5d-parallax"
+    ],
+    "accent_primary": "#22d3ee",
+    "accent_secondary": "#34d399",
+    "video_contrast": 1.05,
+    "video_saturation": 0.96,
+    "video_brightness": -0.04,
+    "bottom_scrim_opacity": 0.32,
+    "subtitle_font": "Microsoft YaHei",
+    "subtitle_font_size": 46,
+    "subtitle_primary_color": "&H00F8FAFC",
+    "subtitle_back_color": "&H960B1426",
+    "default_transition": "fade",
+    "default_transition_frames": 14
+  },
+  "asset_manifest": {
+    "assets": [
+      {
+        "asset_id": "ast_shot_01",
+        "kind": "image",
+        "name": "镜头1_shot_1_curated_pixabay.jpg",
+        "rel_path": "media/ast_shot_01.jpg",
+        "thumb_rel_path": "thumbs/ast_shot_01.png",
+        "width": 1280,
+        "height": 853,
+        "duration_frames": 1,
+        "fps": null,
+        "size_bytes": 441042,
+        "sha256": "18e08eb5bde20836a64bcf2f1b32b2aa51ba43e8bf0531941197710853b61d4a",
+        "platform": "pixabay",
+        "author": "Leslin_Liu",
+        "license": "Pixabay Content License",
+        "source_url": "https://pixabay.com/get/g38a2352154e9f8353596436eed7b2c188886b26b38a5dc6d12337da65b536baafc4d260434190149390ef9db0e60b8a1a2c787c252584b5838a2834530adc742_1280.jpg",
+        "note": "开场引入 · 来华跨国就医准备"
+      },
+      {
+        "asset_id": "ast_shot_02",
+        "kind": "image",
+        "name": "镜头2_shot_2_curated_pixabay.jpg",
+        "rel_path": "media/ast_shot_02.jpg",
+        "thumb_rel_path": "thumbs/ast_shot_02.png",
+        "width": 1280,
+        "height": 821,
+        "duration_frames": 1,
+        "fps": null,
+        "size_bytes": 180693,
+        "sha256": "8b3af5b09642dd79d31153cd4fb30366fe60806d92f1cbae3a5690efeb0320ea",
+        "platform": "pixabay",
+        "author": "JoshuaWoroniecki",
+        "license": "Pixabay Content License",
+        "source_url": "https://pixabay.com/get/geb384ba0abad89fe2786e4bf096e1d104e0693246143f3ab4fb540a72a0e3cdcc22cc8bf15b37bee1f48741f69de3379eeea05d347d2442ebf33190fa757446d_1280.jpg",
+        "note": "核心资料一 · 身份证明与联系方式"
+      },
+      {
+        "asset_id": "ast_shot_03",
+        "kind": "video",
+        "name": "镜头3_shot_4_pixabay.mp4",
+        "rel_path": "media/ast_shot_03.mp4",
+        "thumb_rel_path": "thumbs/ast_shot_03.png",
+        "width": 960,
+        "height": 540,
+        "duration_frames": 355,
+        "fps": 30,
+        "size_bytes": 1427363,
+        "sha256": "d6a31a3a4dc925374dfd4befd3409df0274fc52665d3c016416013463605f8f8",
+        "platform": "pixabay",
+        "author": "Hassas_Arts",
+        "license": "Pixabay Content License",
+        "source_url": "https://cdn.pixabay.com/video/2020/09/13/49814-458438872_small.mp4",
+        "note": "PASS - 医生手持X光检查片审阅，精准匹配病历与检查报告分镜"
+      },
+      {
+        "asset_id": "ast_shot_04",
+        "kind": "video",
+        "name": "镜头4_shot_3_pixabay.mp4",
+        "rel_path": "media/ast_shot_04.mp4",
+        "thumb_rel_path": "thumbs/ast_shot_04.png",
+        "width": 960,
+        "height": 540,
+        "duration_frames": 405,
+        "fps": 30,
+        "size_bytes": 2053747,
+        "sha256": "36af30afa48fca3e53a4d7d30ac332164cf21875e8e3a5777730e313723d36bc",
+        "platform": "pixabay",
+        "author": "Hassas_Arts",
+        "license": "Pixabay Content License",
+        "source_url": "https://cdn.pixabay.com/video/2020/09/13/49808-458438856_small.mp4",
+        "note": "PASS - 医生面对面问诊沟通，精准匹配医院预约与就诊沟通分镜"
+      },
+      {
+        "asset_id": "ast_shot_05",
+        "kind": "image",
+        "name": "镜头5_shot_5_curated_pixabay.jpg",
+        "rel_path": "media/ast_shot_05.jpg",
+        "thumb_rel_path": "thumbs/ast_shot_05.png",
+        "width": 1280,
+        "height": 854,
+        "duration_frames": 1,
+        "fps": null,
+        "size_bytes": 167641,
+        "sha256": "ca4216620bbcd88b55bb3f432ef3ff809011745361dc9a38b7e2978a9f699f9d",
+        "platform": "pixabay",
+        "author": "Rodrigo_SalomonHC",
+        "license": "Pixabay Content License",
+        "source_url": "https://pixabay.com/get/gc1bd02e809eff5f50ac7ca5433fbe26773c00c049500153f5a524d05df2f8ec22e009adec47f1a4a285b17ce8c4a7392cc182435fb141a70febda012bc266c31_1280.jpg",
+        "note": "结尾总结与出发前核实提醒"
+      },
+      {
+        "asset_id": "ast_voice_main",
+        "kind": "audio",
+        "name": "中文人声旁白.wav",
+        "rel_path": "audio/ast_voice_main.wav",
+        "thumb_rel_path": null,
+        "width": null,
+        "height": null,
+        "duration_frames": 998,
+        "fps": null,
+        "size_bytes": 6390414,
+        "sha256": "814f277c3dd845063649e780fe99e7970c4f2c076592dcb5b60f26f835c04733",
+        "platform": "local_sapi",
+        "author": "",
+        "license": "Windows SAPI Local Free",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "ast_bgm_ambient",
+        "kind": "audio",
+        "name": "环境铺底音乐.wav",
+        "rel_path": "audio/ast_bgm_ambient.wav",
+        "thumb_rel_path": null,
+        "width": null,
+        "height": null,
+        "duration_frames": 1013,
+        "fps": null,
+        "size_bytes": 6486380,
+        "sha256": "cad26b2375a7c656775de7708aa06e88cf797ef6ab97e2a096336467e57830fd",
+        "platform": "local_procedural",
+        "author": "",
+        "license": "CC0 / Local Procedural",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "ast_sfx_01",
+        "kind": "sfx",
+        "name": "whoosh-soft.mp3",
+        "rel_path": "audio/ast_sfx_01.mp3",
+        "thumb_rel_path": null,
+        "width": null,
+        "height": null,
+        "duration_frames": 15,
+        "fps": null,
+        "size_bytes": 11085,
+        "sha256": "8e5173482731f6c9e50f36531276f8648e95ed5e393ac124f2152ebcf304aa73",
+        "platform": "overlay_studio_sfx",
+        "author": "Kenney.nl",
+        "license": "CC0 (Creative Commons Zero)",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "ast_sfx_02",
+        "kind": "sfx",
+        "name": "pop-light.mp3",
+        "rel_path": "audio/ast_sfx_02.mp3",
+        "thumb_rel_path": null,
+        "width": null,
+        "height": null,
+        "duration_frames": 1,
+        "fps": null,
+        "size_bytes": 2134,
+        "sha256": "ad1d6027e8a53aaf0b9941413e70dbfd95dac0275a8aa65aa601168c4d1ca43b",
+        "platform": "overlay_studio_sfx",
+        "author": "Kenney.nl",
+        "license": "CC0 (Creative Commons Zero)",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "ast_sfx_03",
+        "kind": "sfx",
+        "name": "ding.mp3",
+        "rel_path": "audio/ast_sfx_03.mp3",
+        "thumb_rel_path": null,
+        "width": null,
+        "height": null,
+        "duration_frames": 9,
+        "fps": null,
+        "size_bytes": 7359,
+        "sha256": "7cc8aca7ca2a5ba753340a4f6197bd2772b621818c1de71316855e2402a6814c",
+        "platform": "overlay_studio_sfx",
+        "author": "Kenney.nl",
+        "license": "CC0 (Creative Commons Zero)",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "ast_sfx_04",
+        "kind": "sfx",
+        "name": "sparkle.mp3",
+        "rel_path": "audio/ast_sfx_04.mp3",
+        "thumb_rel_path": null,
+        "width": null,
+        "height": null,
+        "duration_frames": 8,
+        "fps": null,
+        "size_bytes": 6836,
+        "sha256": "a5be6d354afce0e3482010b5a41e0acc15f115f0e6b6dbf8d6b78395a9f5c2ae",
+        "platform": "overlay_studio_sfx",
+        "author": "Kenney.nl",
+        "license": "CC0 (Creative Commons Zero)",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "ast_overlay_chapterbar",
+        "kind": "motion_mov",
+        "name": "Overlay_ChapterBar_透明.mov",
+        "rel_path": "motions/ast_overlay_chapterbar.mov",
+        "thumb_rel_path": "thumbs/ast_overlay_chapterbar.png",
+        "width": 1920,
+        "height": 1080,
+        "duration_frames": 999,
+        "fps": 30,
+        "size_bytes": 108554633,
+        "sha256": "42d8908a4c1f03e416612bbf76f982d4a7f69eceb69368ac503bce0c3446f55a",
+        "platform": "overlay_studio",
+        "author": "",
+        "license": "Internal Overlay Studio v1.4.0",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "ast_custom_medical_flow",
+        "kind": "motion_html",
+        "name": "原创三步资料核对流线动效.html",
+        "rel_path": "motions/ast_custom_medical_flow.html",
+        "thumb_rel_path": null,
+        "width": null,
+        "height": null,
+        "duration_frames": null,
+        "fps": null,
+        "size_bytes": 13442,
+        "sha256": "fb6714d186a8d8a7f6c977e67c76ab502001c269fbb240be1f7e7a253b617253",
+        "platform": "gcw_ai_custom",
+        "author": "",
+        "license": "GCW Original",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "ast_d2d892a4f5",
+        "kind": "image",
+        "name": "shot_2_pixabay.jpg",
+        "rel_path": "media/ast_d2d892a4f5.jpg",
+        "thumb_rel_path": "thumbs/ast_d2d892a4f5.png",
+        "width": 1280,
+        "height": 825,
+        "duration_frames": 1,
+        "fps": null,
+        "size_bytes": 46953,
+        "sha256": "bed384810891441c8a9177eb92a7df51523b2a6ba09c4bc6ddd7c6daee2331a2",
+        "platform": "user_upload",
+        "author": "",
+        "license": "User Uploaded",
+        "source_url": "",
+        "note": "T03替换镜头2真实素材"
+      }
+    ]
+  },
+  "timeline": {
+    "fps": 30,
+    "aspect_ratio": "16:9",
+    "shots": [
+      {
+        "shot_id": "shot_01",
+        "title": "开场引入 · 来华跨国就医准备",
+        "asset_id": "ast_shot_01",
+        "duration_frames": 176,
+        "source_in_frame": 0,
+        "motion_mode": "ken_burns_in",
+        "transition_out": "fade",
+        "transition_frames": 14,
+        "narration_text": "外国人来中国看病前，需要准备哪些资料？如果你计划到中国就医，出发前可以先准备三个方面的资料。",
+        "chapter_label": "行前总览",
+        "trim_note": ""
+      },
+      {
+        "shot_id": "shot_02",
+        "title": "核心资料一 · 身份证明与联系方式",
+        "asset_id": "ast_d2d892a4f5",
+        "duration_frames": 176,
+        "source_in_frame": 0,
+        "motion_mode": "ken_burns_in",
+        "transition_out": "wipeleft",
+        "transition_frames": 14,
+        "narration_text": "第一，身份证明和联系方式；",
+        "chapter_label": "身份与联系",
+        "trim_note": ""
+      },
+      {
+        "shot_id": "shot_03",
+        "title": "核心资料二 · 既往病历、检查报告及用药记录",
+        "asset_id": "ast_shot_03",
+        "duration_frames": 144,
+        "source_in_frame": 0,
+        "motion_mode": "auto",
+        "transition_out": "fade",
+        "transition_frames": 14,
+        "narration_text": "第二，以往的病历、检查报告及用药记录；",
+        "chapter_label": "病历与用药",
+        "trim_note": ""
+      },
+      {
+        "shot_id": "shot_04",
+        "title": "核心资料三 · 目标医院预约、翻译与就诊安排",
+        "asset_id": "ast_shot_04",
+        "duration_frames": 199,
+        "source_in_frame": 0,
+        "motion_mode": "auto",
+        "transition_out": "smoothleft",
+        "transition_frames": 14,
+        "narration_text": "第三，与目标医院确认预约方式、所需翻译资料和就诊安排。",
+        "chapter_label": "预约与翻译",
+        "trim_note": ""
+      },
+      {
+        "shot_id": "shot_05",
+        "title": "结尾总结与出发前核实提醒",
+        "asset_id": "ast_shot_05",
+        "duration_frames": 214,
+        "source_in_frame": 0,
+        "motion_mode": "blur_bg",
+        "transition_out": "none",
+        "transition_frames": 0,
+        "narration_text": "不同医院的要求可能有所不同，出发前应提前核实。",
+        "chapter_label": "核实清单",
+        "trim_note": ""
+      }
+    ],
+    "motions": [
+      {
+        "motion_id": "mot_overlay_chapterbar",
+        "name": "Overlay Studio · 顶部章节导航条",
+        "engine": "overlay_studio",
+        "start_frame": 0,
+        "duration_frames": 999,
+        "effect_id": "chapter-bar",
+        "pre_rendered_asset_id": "ast_overlay_chapterbar",
+        "source_rel_path": null,
+        "params_schema": [],
+        "params": {
+          "theme": "dark",
+          "chapters": "行前总览 0 | 身份与联系 10.85 | 病历与用药 14.72 | 预约与翻译 19.51 | 核实清单 26.14",
+          "accent": "blue",
+          "showProgress": true,
+          "progMode": "fill",
+          "progAccent": "",
+          "progAlpha": 0.3,
+          "offsetX": 0,
+          "offsetY": 16
+        },
+        "formats": [
+          "mov"
+        ],
+        "enabled": true
+      },
+      {
+        "motion_id": "mot_custom_medical_flow",
+        "name": "原创动效 · 来华就医三步资料核对卡",
+        "engine": "custom_html",
+        "start_frame": 695,
+        "duration_frames": 214,
+        "effect_id": null,
+        "pre_rendered_asset_id": null,
+        "source_rel_path": "motions/ast_custom_medical_flow.html",
+        "params_schema": [
+          {
+            "key": "badgeText",
+            "label": "角标标签",
+            "type": "text",
+            "default": "来华就医 · 资料核对",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "title",
+            "label": "主标题",
+            "type": "text",
+            "default": "来华就医前 · 三大核心资料",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "subtitle",
+            "label": "副标题",
+            "type": "text",
+            "default": "提前备齐关键文件，大幅提升跨国初诊效率",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "step1Title",
+            "label": "步骤1标题",
+            "type": "text",
+            "default": "01 身份证明与联系方式",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "step1Desc",
+            "label": "步骤1说明",
+            "type": "text",
+            "default": "有效护照原件、签证信息、在华手机号与紧急联系人",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "step2Title",
+            "label": "步骤2标题",
+            "type": "text",
+            "default": "02 病历、检查与用药记录",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "step2Desc",
+            "label": "步骤2说明",
+            "type": "text",
+            "default": "既往诊断摘要、影像检验报告、过敏史与长期处方药单",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "step3Title",
+            "label": "步骤3标题",
+            "type": "text",
+            "default": "03 医院预约与翻译安排",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "step3Desc",
+            "label": "步骤3说明",
+            "type": "text",
+            "default": "确认国际医疗部挂号方式、是否需英文/中文病历翻译",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "stampText",
+            "label": "完成印章文字",
+            "type": "text",
+            "default": "已核验",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "footerTip",
+            "label": "底部提示",
+            "type": "text",
+            "default": "不同医院要求存在差异，出发前请与院方核实",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "theme",
+            "label": "视觉主题",
+            "type": "select",
+            "default": "clinical-dark",
+            "options": [
+              "clinical-dark",
+              "editorial-warm"
+            ],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "accentColor",
+            "label": "主强调色",
+            "type": "color",
+            "default": "#22d3ee",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "secondaryColor",
+            "label": "次强调色",
+            "type": "color",
+            "default": "#34d399",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "positionX",
+            "label": "面板X坐标",
+            "type": "number",
+            "default": 110,
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "positionY",
+            "label": "面板Y坐标",
+            "type": "number",
+            "default": 130,
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          }
+        ],
+        "params": {
+          "theme": "editorial-warm",
+          "badgeText": "T04 参数已更新",
+          "title": "GCW V1.0 改写验证 · 暖橙主题",
+          "subtitle": "提前备齐以下三项，减少跨国初诊沟通障碍",
+          "step1Title": "01 身份证明与联系方式",
+          "step1Desc": "有效护照原件、签证信息、在华手机号与紧急联系人",
+          "step2Title": "02 病历、检查与用药记录",
+          "step2Desc": "既往诊断摘要、影像检验报告、过敏史与长期处方药单",
+          "step3Title": "03 医院预约与翻译安排",
+          "step3Desc": "提前确认目标医院挂号方式、翻译要求与就诊安排",
+          "stampText": "VERIFIED",
+          "footerTip": "不同医院要求可能有所不同，出发前应提前核实",
+          "accentColor": "#f97316",
+          "secondaryColor": "#0f766e",
+          "positionX": 550,
+          "positionY": 165
+        },
+        "formats": [
+          "mov"
+        ],
+        "enabled": true
+      }
+    ],
+    "audio_clips": [
+      {
+        "clip_id": "aud_voice",
+        "track_role": "voiceover",
+        "asset_id": "ast_voice_main",
+        "start_frame": 0,
+        "duration_frames": null,
+        "volume": 1.15,
+        "loop": false,
+        "purpose": "主旁白"
+      },
+      {
+        "clip_id": "aud_bgm",
+        "track_role": "bgm",
+        "asset_id": "ast_bgm_ambient",
+        "start_frame": 0,
+        "duration_frames": null,
+        "volume": 0.38,
+        "loop": true,
+        "purpose": "环境铺底BGM"
+      },
+      {
+        "clip_id": "sfx_01",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_01",
+        "start_frame": 326,
+        "duration_frames": null,
+        "volume": 0.28,
+        "loop": false,
+        "purpose": "镜头1→2转场(身份证明)"
+      },
+      {
+        "clip_id": "sfx_02",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_02",
+        "start_frame": 338,
+        "duration_frames": null,
+        "volume": 0.3,
+        "loop": false,
+        "purpose": "要点一提示"
+      },
+      {
+        "clip_id": "sfx_03",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_01",
+        "start_frame": 442,
+        "duration_frames": null,
+        "volume": 0.28,
+        "loop": false,
+        "purpose": "镜头2→3转场(病历用药)"
+      },
+      {
+        "clip_id": "sfx_04",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_02",
+        "start_frame": 454,
+        "duration_frames": null,
+        "volume": 0.3,
+        "loop": false,
+        "purpose": "要点二提示"
+      },
+      {
+        "clip_id": "sfx_05",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_01",
+        "start_frame": 585,
+        "duration_frames": null,
+        "volume": 0.28,
+        "loop": false,
+        "purpose": "镜头3→4转场(预约翻译)"
+      },
+      {
+        "clip_id": "sfx_06",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_02",
+        "start_frame": 597,
+        "duration_frames": null,
+        "volume": 0.3,
+        "loop": false,
+        "purpose": "要点三提示"
+      },
+      {
+        "clip_id": "sfx_07",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_01",
+        "start_frame": 784,
+        "duration_frames": null,
+        "volume": 0.32,
+        "loop": false,
+        "purpose": "进入结尾核对卡"
+      },
+      {
+        "clip_id": "sfx_08",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_03",
+        "start_frame": 814,
+        "duration_frames": null,
+        "volume": 0.25,
+        "loop": false,
+        "purpose": "核对卡第1项盖章"
+      },
+      {
+        "clip_id": "sfx_09",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_03",
+        "start_frame": 847,
+        "duration_frames": null,
+        "volume": 0.25,
+        "loop": false,
+        "purpose": "核对卡第2项盖章"
+      },
+      {
+        "clip_id": "sfx_10",
+        "track_role": "sfx",
+        "asset_id": "ast_sfx_04",
+        "start_frame": 880,
+        "duration_frames": null,
+        "volume": 0.28,
+        "loop": false,
+        "purpose": "核对卡全部备齐收尾"
+      }
+    ],
+    "subtitle_cues": [
+      {
+        "cue_id": "sub_01",
+        "start_frame": 12,
+        "duration_frames": 303,
+        "text": "外国人来中国看病前，需要准备哪些资料？如果你计划到中国就医，出发前可以先准备三个方面的资料。"
+      },
+      {
+        "cue_id": "sub_02",
+        "start_frame": 335,
+        "duration_frames": 88,
+        "text": "第一，身份证明和联系方式；"
+      },
+      {
+        "cue_id": "sub_03",
+        "start_frame": 451,
+        "duration_frames": 115,
+        "text": "第二，以往的病历、检查报告及用药记录；"
+      },
+      {
+        "cue_id": "sub_04",
+        "start_frame": 595,
+        "duration_frames": 174,
+        "text": "第三，与目标医院确认预约方式、所需翻译资料和就诊安排。"
+      },
+      {
+        "cue_id": "sub_05",
+        "start_frame": 797,
+        "duration_frames": 144,
+        "text": "不同医院的要求可能有所不同，出发前应提前核实。"
+      }
+    ],
+    "auto_sync_subtitles_from_shots": false
+  },
+  "blocked_capabilities": [
+    {
+      "capability": "云端商业神经 TTS",
+      "status": "BLOCKED_BY_COST",
+      "fallback": "Windows SAPI 本地中文语音"
+    },
+    {
+      "capability": "商业 AI 生成配乐",
+      "status": "BLOCKED_BY_COST",
+      "fallback": "本地程序化温暖环境铺底 BGM"
+    }
+  ],
+  "notes": ""
+}

@@ -1,0 +1,206 @@
+{
+  "tested_at": "2026-12-01 04:50:27",
+  "isolated_data_dir": "C:\\Users\\wodhc\\AppData\\Local\\Temp\\gcw_v10_isolated_2vdme2pl\\data",
+  "isolated_db_path": "C:\\Users\\wodhc\\AppData\\Local\\Temp\\gcw_v10_isolated_2vdme2pl\\data\\isolated_workbench.db",
+  "tests": {
+    "T01_import_poc03_and_render_1080p": {
+      "pass": true,
+      "video_project_id": 1,
+      "job_uid": "prod_dc1aea17dbc7",
+      "no_hardcoded_abs_paths": true,
+      "asset_count": 13,
+      "mp4": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\T01_poc03_rebuilt_1080p.mp4",
+      "probe": {
+        "width": 1920,
+        "height": 1080,
+        "fps": "30/1",
+        "nb_frames": 999,
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "duration": 33.3,
+        "size": 21018767
+      },
+      "keyframes": [
+        "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T01_shot2_12.2s.png",
+        "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T01_end_motion_30.2s.png"
+      ]
+    },
+    "T05_proxy_vs_final_consistency": {
+      "pass": true,
+      "proxy_job_uid": "prod_075a27d5e03f",
+      "proxy_mp4": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\T05_proxy_preview_360p.mp4",
+      "proxy_probe": {
+        "width": 640,
+        "height": 360,
+        "fps": "30/1",
+        "nb_frames": 999,
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "duration": 33.3,
+        "size": 2923460
+      },
+      "final_probe_duration": 33.3,
+      "duration_delta_sec": 0.0,
+      "frame_30.2s_mean_abs_diff": 6.314,
+      "keyframes": [
+        "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T01_end_motion_30.2s.png",
+        "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T05_proxy_30.2s.png"
+      ]
+    },
+    "T06_repeat_render_cache_and_immutable_versions": {
+      "pass": true,
+      "first_proxy_job": "prod_075a27d5e03f",
+      "repeat_proxy_job": "prod_4effa406a549",
+      "old_version_no": 3,
+      "new_version_no": 4,
+      "old_output_rel": "renders/v003_proxy_prod_075/proxy_preview.mp4",
+      "new_output_rel": "renders/v004_proxy_prod_4ef/proxy_preview.mp4",
+      "motion_cache_stats": [
+        {
+          "motion_id": "mot_custom_medical_flow",
+          "cache_key": "cae106ba2ea5d9a0fa01251ab4117c4121a25e5928d82ec4994f4f9cc5355927",
+          "cache_hit": true,
+          "elapsed_sec": 7.36
+        }
+      ],
+      "cache_hit_all": true,
+      "immutable_versions_preserved": true
+    },
+    "T02_modify_shot_duration": {
+      "pass": true,
+      "optimistic_lock_409_verified": true,
+      "before_duration_sec": 33.3,
+      "expected_duration_sec": 30.3,
+      "actual_duration_sec": 30.3,
+      "job_uid": "prod_b82272cf3e61",
+      "mp4": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\T02_duration_modified_proxy.mp4"
+    },
+    "T03_replace_real_media": {
+      "pass": true,
+      "new_asset_id": "ast_d2d892a4f5",
+      "new_asset_rel_path": "media/ast_d2d892a4f5.jpg",
+      "shot2_frame_mean_abs_diff": 93.555,
+      "before_frame": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T03_shot2_before_8.0s.png",
+      "after_frame": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T03_shot2_after_8.0s.png",
+      "mp4": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\T03_replaced_media_proxy.mp4"
+    },
+    "T04_edit_custom_motion_text_and_color": {
+      "pass": true,
+      "dual_formats_mov_and_webm": true,
+      "cache_invalidated_rerender": true,
+      "new_cache_key": "8ceb7aab7948066c7e27af5c8cd7dddbf391b46f3f5cfc4b0a8063723e5411db",
+      "motion_outputs": {
+        "mov": "C:\\Users\\wodhc\\AppData\\Local\\Temp\\gcw_v10_isolated_2vdme2pl\\data\\video_studio\\motion_cache\\8ceb7aab7948066c7e27af5c8cd7dddbf391b46f3f5cfc4b0a8063723e5411db\\motion.mov",
+        "webm": "C:\\Users\\wodhc\\AppData\\Local\\Temp\\gcw_v10_isolated_2vdme2pl\\data\\video_studio\\motion_cache\\8ceb7aab7948066c7e27af5c8cd7dddbf391b46f3f5cfc4b0a8063723e5411db\\motion.webm"
+      },
+      "motion_frame_mean_abs_diff": 46.124,
+      "before_frame": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T04_motion_before_27.2s.png",
+      "after_frame": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T04_motion_after_27.2s.png",
+      "mp4": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\T04_custom_motion_edited_proxy.mp4"
+    },
+    "T07_cancel_retry_cleanup_and_security": {
+      "pass": true,
+      "cancelled_job_uid": "prod_0433d67ac725",
+      "cancelled_state": "cancelled",
+      "tmp_dir_cleaned": true,
+      "retried_job_uid": "prod_781f32092552",
+      "retried_state": "done",
+      "all_security_rules_blocked": true
+    },
+    "T08_second_plan_vertical_3shots": {
+      "pass": true,
+      "video_project_id": 2,
+      "job_uid": "prod_57224fbbfa9c",
+      "mp4": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\T08_second_plan_vertical_9_16.mp4",
+      "probe": {
+        "width": 1080,
+        "height": 1920,
+        "fps": "30/1",
+        "nb_frames": 360,
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "duration": 12.0,
+        "size": 4409047
+      },
+      "keyframes": [
+        "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T08_vertical_2.5s.png",
+        "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\keyframes\\T08_vertical_10.0s.png"
+      ]
+    },
+    "T09_restart_recovery_and_real_ui": {
+      "pass": true,
+      "old_backend_pid": 36324,
+      "new_backend_pid": 1724,
+      "restored_proj1_jobs": 8,
+      "restored_proj1_versions": 12,
+      "restored_t01_mp4_bytes": 21018767,
+      "restored_thumb_bytes": 125548,
+      "restored_log_length": 15076,
+      "real_ui_verification": {
+        "ok": true,
+        "clickedNav": "智能视频制作25卡动效 + 透明层导出",
+        "uiStats": {
+          "shots": 5,
+          "totalThumbs": 5,
+          "loadedThumbs": 5,
+          "overflowX": false
+        },
+        "videoMeta": {
+          "found": true,
+          "loaded": true,
+          "videoWidth": 640,
+          "videoHeight": 360,
+          "duration": 30.3,
+          "src": "/api/video/production/jobs/prod_781f32092552/video"
+        },
+        "screenshot": "C:\\Users\\wodhc\\.gemini\\antigravity\\scratch\\content-workbench\\docs\\gcw_video_production_v10\\artifacts\\T09_ui_restored_production.png"
+      }
+    },
+    "T10_prod_db_isolation_and_regression": {
+      "pass": true,
+      "prod_db_sha_before": "6027bdc0367ddf5ba1060c93dfe01bcd2d994d7fdfa36f455dbbdc5c551acc01",
+      "prod_db_sha_after": "6027bdc0367ddf5ba1060c93dfe01bcd2d994d7fdfa36f455dbbdc5c551acc01",
+      "prod_db_size_before": 2437120,
+      "prod_db_size_after": 2437120,
+      "prod_db_untouched": true,
+      "regression_endpoints": {
+        "/api/bootstrap": 200,
+        "/api/video/engine-contracts": 200,
+        "/api/video/capabilities": 200,
+        "/api/video/projects?project_id=1": 200,
+        "/api/topic-hub/project-categories": 200
+      }
+    }
+  },
+  "security_tests": {
+    "block_fetch_network": {
+      "http_status": 400,
+      "blocked": true,
+      "detail": "{\"detail\":\"原创动效安全审计未通过：禁止发起外部网络请求\"}"
+    },
+    "block_node_require": {
+      "http_status": 400,
+      "blocked": true,
+      "detail": "{\"detail\":\"原创动效安全审计未通过：禁止调用 Node require()\"}"
+    },
+    "block_cookie_and_db": {
+      "http_status": 400,
+      "blocked": true,
+      "detail": "{\"detail\":\"原创动效安全审计未通过：禁止读取 Cookie；禁止引用业务数据库或凭证文件\"}"
+    },
+    "block_electron_ipc": {
+      "http_status": 400,
+      "blocked": true,
+      "detail": "{\"detail\":\"原创动效安全审计未通过：禁止访问高权限 Electron 接口\"}"
+    },
+    "block_invalid_color_schema": {
+      "http_status": 400,
+      "blocked": true,
+      "detail": "{'detail': \"参数 accentColor 色值格式非法: 'not-a-color!!!'\"}"
+    }
+  },
+  "expected_test_count": 10,
+  "completed_test_count": 10,
+  "passed_test_count": 10,
+  "all_pass": true
+}

@@ -662,6 +662,64 @@ export const api = {
     }),
   translationLocalWizardOpenModelDir: () =>
     req('/api/translation/local-wizard/open-model-dir', { method: 'POST' }),
+
+  // GCW-VIDEO-PRODUCTION-V1.0: 正式视频制作方案、素材、原创动效独立渲染与 FFmpeg 合成
+  videoProdGetPlan: (vid: number) => req(`/api/video/production/projects/${vid}/plan`),
+  videoProdSavePlan: (vid: number, plan: any, expected_rev: number, note = '保存视频制作方案') =>
+    req(`/api/video/production/projects/${vid}/plan`, {
+      method: 'PUT',
+      body: JSON.stringify({ plan, expected_rev, note }),
+    }),
+  videoProdImportPoc03: (vid: number, expected_rev: number) =>
+    req(`/api/video/production/projects/${vid}/import-poc03`, {
+      method: 'POST',
+      body: JSON.stringify({ expected_rev }),
+    }),
+  videoProdImportPlan: (vid: number, bundle: any, expected_rev: number) =>
+    req(`/api/video/production/projects/${vid}/import-plan`, {
+      method: 'POST',
+      body: JSON.stringify({ bundle, expected_rev }),
+    }),
+  videoProdUploadAsset: async (vid: number, file: File, kind: string, note = '') => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('kind', kind);
+    fd.append('note', note);
+    const res = await fetch(`/api/video/production/projects/${vid}/assets/upload`, { method: 'POST', body: fd });
+    if (!res.ok) {
+      let msg = `上传失败 (${res.status})`;
+      try {
+        const j = await res.json();
+        msg = j.detail || msg;
+      } catch { /* ignore */ }
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+  videoProdRenderMotion: (vid: number, body: { motion_id: string; params?: any; formats?: string[]; use_cache?: boolean }) =>
+    req(`/api/video/production/projects/${vid}/motions/render`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  videoProdStartRender: (vid: number, body: { mode: 'proxy' | 'final'; aspect_ratio?: string }) =>
+    req(`/api/video/production/projects/${vid}/render`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  videoProdGetJob: (jobUid: string) => req(`/api/video/production/jobs/${encodeURIComponent(jobUid)}`),
+  videoProdCancelJob: (jobUid: string) =>
+    req(`/api/video/production/jobs/${encodeURIComponent(jobUid)}/cancel`, { method: 'POST' }),
+  videoProdRetryJob: (jobUid: string) =>
+    req(`/api/video/production/jobs/${encodeURIComponent(jobUid)}/retry`, { method: 'POST' }),
+  videoProdGetJobLog: async (jobUid: string): Promise<string> => {
+    const res = await fetch(`/api/video/production/jobs/${encodeURIComponent(jobUid)}/log`);
+    if (!res.ok) throw new Error(`读取日志失败 (${res.status})`);
+    return res.text();
+  },
+  videoProdAssetThumbUrl: (vid: number, assetId: string) =>
+    `/api/video/production/projects/${vid}/assets/${encodeURIComponent(assetId)}/thumb`,
+  videoProdJobVideoUrl: (jobUid: string) =>
+    `/api/video/production/jobs/${encodeURIComponent(jobUid)}/video`,
 };
 
 export function fmtNum(n?: number | null): string {

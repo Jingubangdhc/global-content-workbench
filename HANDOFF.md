@@ -29,6 +29,10 @@
 - 付费云端 API（需用户主动授权）生成原创文案的风格满意度需用户亲测。
 
 ## 4. 版本与测试证据
-- A/B 独立修复候选版本为 `v0.3.3-rc`，修复前恢复点为 `gcw-video-ab-pre-independent`（审查提交 `52dc7fd`）。
+- 本轮正式视频制作系统候选版本为 `v0.4.0-rc`（GCW-VIDEO-PRODUCTION-V1.0），前置恢复点 `gcw-video-prod-v10-pre`（`2fdf7c48`）：
+  - 核心新增后端：`backend/services/video_production_contracts.py`、`backend/services/custom_motion_runner.mjs`、`backend/services/custom_motion_renderer.py`、`backend/services/video_production_service.py`、`backend/routers/video_production.py`（14 条 `/api/video/production/*` 路由，全站 0 重复）；
+  - 核心新增前端：`frontend/src/components/VideoProductionPanel.tsx`，接入 `frontend/src/pages/VideoStudio.tsx` 与 `frontend/src/api.ts`（`tsc -b && vite build` 零错误）；
+  - 隔离验收证据：`docs/gcw_video_production_v10/GCW_VIDEO_PRODUCTION_V10_TEST_RESULTS.json`（T01–T10 10/10 全绿，含 5 项安全隔离阻断测试与正式库字节级 0 变更证明）、`DATA_CONTRACTS_AND_SECURITY.md`、`DELIVERY_CARD_V0.4.0_RC.md`。
+- 上一轮 A/B 独立修复候选版本为 `v0.3.3-rc`，修复前恢复点为 `gcw-video-ab-pre-independent`（审查提交 `52dc7fd`）。
 - `docs/gcw_video_studio_v1b/V1.0-B-FINAL_TEST_RESULTS.json` 和 `run_v10b_final_e2e.js` 为上一候选版历史记录。其汇总缺少 T06 和 T10，且脚本以 API 调用代替多项界面操作。新版逐项 Electron 验收记录、截图及启动脚本随交付卡提供。
 - 远程审查分支最终 Commit SHA 见本轮交付卡与 `git rev-parse origin/review/gcw-uat-r4`。

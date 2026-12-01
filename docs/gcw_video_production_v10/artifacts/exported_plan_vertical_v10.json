@@ -1,0 +1,240 @@
+{
+  "schema_version": "gcw.video.production/1.0",
+  "plan_id": "plan_t08_vertical_3shots",
+  "title": "城市出行三步速览（9:16 竖屏验证）",
+  "topic_summary": "不同主题、3 镜头、12 秒 9:16 竖屏，用于证明合成服务零硬编码",
+  "original_version_id": null,
+  "script_text": "",
+  "style_profile": {
+    "style_id": "urban-amber-vertical",
+    "name": "竖屏暖金资讯风",
+    "atlas_refs": [],
+    "accent_primary": "#f59e0b",
+    "accent_secondary": "#34d399",
+    "video_contrast": 1.05,
+    "video_saturation": 0.96,
+    "video_brightness": -0.04,
+    "bottom_scrim_opacity": 0.32,
+    "subtitle_font": "Microsoft YaHei",
+    "subtitle_font_size": 42,
+    "subtitle_primary_color": "&H00F8FAFC",
+    "subtitle_back_color": "&H960B1426",
+    "default_transition": "fade",
+    "default_transition_frames": 12
+  },
+  "asset_manifest": {
+    "assets": [
+      {
+        "asset_id": "v_img1",
+        "kind": "image",
+        "name": "上海夜景.jpg",
+        "rel_path": "media/v_img1.jpg",
+        "thumb_rel_path": "thumbs/v_img1.png",
+        "width": 1280,
+        "height": 853,
+        "duration_frames": 1,
+        "fps": null,
+        "size_bytes": 441042,
+        "sha256": "18e08eb5bde20836a64bcf2f1b32b2aa51ba43e8bf0531941197710853b61d4a",
+        "platform": "local",
+        "author": "",
+        "license": "Pixabay Free",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "v_img2",
+        "kind": "image",
+        "name": "护照登机牌.jpg",
+        "rel_path": "media/v_img2.jpg",
+        "thumb_rel_path": "thumbs/v_img2.png",
+        "width": 1280,
+        "height": 821,
+        "duration_frames": 1,
+        "fps": null,
+        "size_bytes": 180693,
+        "sha256": "8b3af5b09642dd79d31153cd4fb30366fe60806d92f1cbae3a5690efeb0320ea",
+        "platform": "local",
+        "author": "",
+        "license": "Pixabay Free",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "v_img3",
+        "kind": "image",
+        "name": "桌面证件.jpg",
+        "rel_path": "media/v_img3.jpg",
+        "thumb_rel_path": "thumbs/v_img3.png",
+        "width": 1280,
+        "height": 1095,
+        "duration_frames": null,
+        "fps": null,
+        "size_bytes": 23271,
+        "sha256": "1a34aada2116e114232cb4ca602c734f03e61aa272279181af93a215b4689404",
+        "platform": "local",
+        "author": "",
+        "license": "Pixabay Free",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "v_sfx1",
+        "kind": "sfx",
+        "name": "whoosh-soft.mp3",
+        "rel_path": "audio/v_sfx1.mp3",
+        "thumb_rel_path": null,
+        "width": null,
+        "height": null,
+        "duration_frames": 15,
+        "fps": null,
+        "size_bytes": 11085,
+        "sha256": "8e5173482731f6c9e50f36531276f8648e95ed5e393ac124f2152ebcf304aa73",
+        "platform": "local",
+        "author": "",
+        "license": "CC0",
+        "source_url": "",
+        "note": ""
+      },
+      {
+        "asset_id": "v_html",
+        "kind": "motion_html",
+        "name": "竖屏标题条.html",
+        "rel_path": "motions/v_html.html",
+        "thumb_rel_path": null,
+        "width": null,
+        "height": null,
+        "duration_frames": null,
+        "fps": null,
+        "size_bytes": 2698,
+        "sha256": "b2532b5c0cbd4c4c828ab2fc4a620b6a6dab4cc3fb47b47b19ad02fc4529f4f6",
+        "platform": "local",
+        "author": "",
+        "license": "GCW Original",
+        "source_url": "",
+        "note": ""
+      }
+    ]
+  },
+  "timeline": {
+    "fps": 30,
+    "aspect_ratio": "9:16",
+    "shots": [
+      {
+        "shot_id": "v_s1",
+        "title": "抵达目的地",
+        "asset_id": "v_img1",
+        "duration_frames": 120,
+        "source_in_frame": 0,
+        "motion_mode": "ken_burns_in",
+        "transition_out": "fade",
+        "transition_frames": 12,
+        "narration_text": "第一步：规划抵达城市与交通路线",
+        "chapter_label": "",
+        "trim_note": ""
+      },
+      {
+        "shot_id": "v_s2",
+        "title": "证件随身备齐",
+        "asset_id": "v_img2",
+        "duration_frames": 120,
+        "source_in_frame": 0,
+        "motion_mode": "ken_burns_out",
+        "transition_out": "wipeleft",
+        "transition_frames": 12,
+        "narration_text": "第二步：随身备齐护照与行程单",
+        "chapter_label": "",
+        "trim_note": ""
+      },
+      {
+        "shot_id": "v_s3",
+        "title": "确认预约清单",
+        "asset_id": "v_img3",
+        "duration_frames": 120,
+        "source_in_frame": 0,
+        "motion_mode": "ken_burns_in",
+        "transition_out": "none",
+        "transition_frames": 0,
+        "narration_text": "第三步：出发前核对所有预约信息",
+        "chapter_label": "",
+        "trim_note": ""
+      }
+    ],
+    "motions": [
+      {
+        "motion_id": "v_mot_banner",
+        "name": "竖屏原创标题横幅",
+        "engine": "custom_html",
+        "start_frame": 15,
+        "duration_frames": 180,
+        "effect_id": null,
+        "pre_rendered_asset_id": null,
+        "source_rel_path": "motions/v_html.html",
+        "params_schema": [
+          {
+            "key": "tagText",
+            "label": "顶部标签",
+            "type": "text",
+            "default": "9:16 竖屏指南",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "title",
+            "label": "主标题",
+            "type": "text",
+            "default": "城市旅行 · 三步出行速览",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          },
+          {
+            "key": "accentColor",
+            "label": "强调色",
+            "type": "color",
+            "default": "#f59e0b",
+            "options": [],
+            "min_value": null,
+            "max_value": null
+          }
+        ],
+        "params": {
+          "tagText": "9:16 竖屏实测",
+          "title": "城市出行 · 三步速览",
+          "accentColor": "#f59e0b"
+        },
+        "formats": [
+          "mov"
+        ],
+        "enabled": true
+      }
+    ],
+    "audio_clips": [
+      {
+        "clip_id": "v_a1",
+        "track_role": "sfx",
+        "asset_id": "v_sfx1",
+        "start_frame": 120,
+        "duration_frames": null,
+        "volume": 0.4,
+        "loop": false,
+        "purpose": ""
+      },
+      {
+        "clip_id": "v_a2",
+        "track_role": "sfx",
+        "asset_id": "v_sfx1",
+        "start_frame": 240,
+        "duration_frames": null,
+        "volume": 0.4,
+        "loop": false,
+        "purpose": ""
+      }
+    ],
+    "subtitle_cues": [],
+    "auto_sync_subtitles_from_shots": true
+  },
+  "blocked_capabilities": [],
+  "notes": ""
+}

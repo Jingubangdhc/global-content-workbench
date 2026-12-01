@@ -21,6 +21,7 @@ import {
 import { api } from '../api';
 import type { ContentItem } from '../api';
 import AiSmartEditPanel from '../components/AiSmartEditPanel';
+import VideoProductionPanel from '../components/VideoProductionPanel';
 
 interface Props {
   projectId: number;
@@ -48,7 +49,7 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
   const [lintRes, setLintRes] = useState<any>(null);
 
   const [editorGeneration, setEditorGeneration] = useState('');
-  const [studioMode, setStudioMode] = useState<'ai_smart_edit' | 'overlay' | 'motion_lab'>('ai_smart_edit');
+  const [studioMode, setStudioMode] = useState<'production' | 'ai_smart_edit' | 'overlay' | 'motion_lab'>('production');
   const [drawerTab, setDrawerTab] = useState<null | 'versions' | 'feedback' | 'lint' | 'exports'>(null);
 
   const [newProjModal, setNewProjModal] = useState(false);
@@ -451,14 +452,24 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
       {/* 顶部 44px 轻量工作台工程交接栏（绝不挤压下方原版完整编辑器） */}
       <div className="h-11 shrink-0 bg-[#0b1120] border border-slate-800 rounded-xl px-3 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-2 shrink-0">
-          {/* 三模式切换胶囊：AI 智能剪辑（默认） | 原版编排台 | AI 动效工坊 */}
+          {/* 四模式切换胶囊：正式视频制作（默认） | AI 智能剪辑 | 原版编排台 | AI 动效工坊 */}
           <div className="flex items-center bg-slate-950 border border-slate-700 rounded-lg p-0.5 gcw-text-tag">
+            <button
+              onClick={() => setStudioMode('production')}
+              data-testid="tab-video-production"
+              className={`px-2 py-0.5 rounded-md font-medium transition ${
+                studioMode === 'production' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+              }`}
+              title="GCW 正式视频制作：可配置 FFmpeg 合成 + 原创动效独立渲染 + 代理预览与 1080p 导出"
+            >
+              🎞 视频制作
+            </button>
             <button
               onClick={() => setStudioMode('ai_smart_edit')}
               className={`px-2 py-0.5 rounded-md font-medium transition ${
                 studioMode === 'ai_smart_edit' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
               }`}
-              title="AI 智能剪辑：ChatCut Desktop + Google Antigravity 原生导演（默认入口）"
+              title="AI 智能剪辑：ChatCut Desktop 适配器与素材精修入口"
             >
               ✨ AI智能剪辑
             </button>
@@ -484,6 +495,7 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
           <Clapperboard className="w-4 h-4 text-cyan-400 hidden lg:inline" />
           <span className="text-xs font-semibold text-slate-200 hidden sm:inline">工作台工程</span>
           <select
+            data-testid="video-project-select"
             value={activeProj?.id || ''}
             onChange={(e) => e.target.value && openProject(Number(e.target.value))}
             className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100 max-w-[180px]"
@@ -623,9 +635,22 @@ export default function VideoStudio({ projectId, onJumpPublish }: Props) {
         </div>
       )}
 
-      {/* 主体全屏区：三模式按需独占渲染（AI智能剪辑默认入口 + 100% 保留原版 Overlay Studio v1.4.0 + AI Motion & Style Lab） */}
+      {/* 主体全屏区：四模式按需独占渲染（正式视频制作 + AI智能剪辑 + 100% 保留原版 Overlay Studio v1.4.0 + AI Motion & Style Lab） */}
       <div className="flex-1 bg-[#0b1120] border border-slate-800 rounded-xl overflow-hidden flex flex-col relative min-h-0">
-        {studioMode === 'ai_smart_edit' ? (
+        {studioMode === 'production' ? (
+          <VideoProductionPanel
+            videoProject={activeProj}
+            onRevUpdated={(newRev) => {
+              if (activeProjRef.current) {
+                const cur = activeProjRef.current;
+                const updated = { ...cur, rev: newRev };
+                localStorage.setItem(savedKey(cur.id), JSON.stringify({ rev: newRev, doc: lastSavedJsonRef.current }));
+                applyProject(updated);
+              }
+            }}
+            onToast={showToast}
+          />
+        ) : studioMode === 'ai_smart_edit' ? (
           <AiSmartEditPanel
             projectId={projectId}
             videoProjectId={activeProj?.id}

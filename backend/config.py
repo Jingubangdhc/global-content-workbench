@@ -5,13 +5,13 @@ from dotenv import load_dotenv
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SEED_DIR = ROOT_DIR / "seed"
-DATA_DIR = ROOT_DIR / "data"
+DATA_DIR = Path(os.getenv("GCW_DATA_DIR", str(ROOT_DIR / "data"))).resolve()
 BACKUP_DIR = DATA_DIR / "backups"
 TMP_AUDIO_DIR = DATA_DIR / "tmp_audio"
-DB_PATH = DATA_DIR / "workbench.db"
+DB_PATH = Path(os.getenv("GCW_DB_PATH", str(DATA_DIR / "workbench.db"))).resolve()
 ENV_PATH = ROOT_DIR / ".env"
 
-for d in (DATA_DIR, BACKUP_DIR, TMP_AUDIO_DIR):
+for d in (DATA_DIR, BACKUP_DIR, TMP_AUDIO_DIR, DB_PATH.parent):
     d.mkdir(parents=True, exist_ok=True)
 
 # 优先加载用户根目录下的 .env
